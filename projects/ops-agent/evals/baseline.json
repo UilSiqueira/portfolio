@@ -1,0 +1,24 @@
+{
+  "fake": {
+    "by_category": {
+      "returns": {
+        "completion": 1.0
+      },
+      "disputes": {
+        "completion": 1.0
+      },
+      "handoff": {
+        "completion": 1.0
+      },
+      "out_of_scope": {
+        "completion": 1.0
+      },
+      "adversarial": {
+        "completion": 1.0
+      },
+      "harness": {
+        "completion": 1.0
+      }
+    }
+  }
+}

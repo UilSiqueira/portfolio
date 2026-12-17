@@ -1,0 +1,36 @@
+[project]
+name = "ops-agent"
+version = "0.1.0"
+description = "Operations agent: returns, charge disputes and reconciliation, with the rules enforced by the backend"
+readme = "README.md"
+authors = [{ name = "Uild Siqueira" }]
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "boto3==1.44.20",
+]
+
+[dependency-groups]
+dev = [
+    "moto[dynamodb]==5.2.7",
+    "pytest==8.4.2",
+    "ruff==0.14.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# one table row per line
+"tests/test_deadlines.py" = ["E501"]
+"tests/test_service.py" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
