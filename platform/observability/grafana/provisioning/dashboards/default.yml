@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: demos
+    folder: Demos
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false  # dashboards change in git, not in the UI
+    options:
+      path: /var/lib/grafana/dashboards

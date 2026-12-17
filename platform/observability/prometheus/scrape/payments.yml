@@ -1,0 +1,6 @@
+scrape_configs:
+  - job_name: payments
+    scrape_interval: 1s  # the replay is recorded at a 1 s step
+    static_configs:
+      - targets: ["app:9464"]
+        labels: {demo: payments}

@@ -1,0 +1,91 @@
+# promtool test rules tests/payments.test.yml  (run from the prometheus/ folder)
+rule_files:
+  - ../rules/payments.yml
+
+evaluation_interval: 5s
+
+tests:
+  - name: a dead letter waits, then is replayed
+    interval: 30s
+    input_series:
+      - series: 'payments_dlq_waiting{topic="saga.stock.commands.dlq"}'
+        values: "0 1 1 1 1 0"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DeadLettersWaiting
+        exp_alerts: []  # waiting for 30s only: not yet
+      - eval_time: 2m
+        alertname: DeadLettersWaiting
+        exp_alerts:
+          - exp_labels: {severity: warning, topic: saga.stock.commands.dlq}
+            exp_annotations:
+              summary: "1 messages wait in saga.stock.commands.dlq."
+              action: Read the x-error header, fix the cause, then replay the DLQ.
+      - eval_time: 3m
+        alertname: DeadLettersWaiting
+        exp_alerts: []
+
+  - name: one broker down
+    interval: 10s
+    input_series:
+      - series: 'payments_kafka_broker_up{broker="2",rack="az-b"}'
+        values: "1 1 0 0 0 0 0"
+      - series: 'payments_kafka_broker_up{broker="1",rack="az-a"}'
+        values: "1 1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 60s
+        alertname: KafkaBrokerDown
+        exp_alerts:
+          - exp_labels: {severity: warning, broker: "2", rack: az-b}
+            exp_annotations:
+              summary: Broker 2 (az-b) is down.
+              action: Writes continue with 2 in-sync replicas; bring the broker back before a second one fails.
+
+  - name: a circuit that opens briefly does not alert; one that stays open does
+    interval: 30s
+    input_series:
+      - series: 'payments_circuit_state{provider="nfe"}'
+        values: "0 2 2 0 0 2 2 2 2 2"
+    alert_rule_test:
+      - eval_time: 90s
+        alertname: CircuitOpen
+        exp_alerts: []
+      - eval_time: 270s
+        alertname: CircuitOpen
+        exp_alerts:
+          - exp_labels: {severity: warning, provider: nfe}
+            exp_annotations:
+              summary: The nfe circuit has been open for 2 minutes.
+              action: The provider is down; its consumer is paused and nothing is lost. Check the provider's status page.
+
+  - name: charged orders waiting for an operator alert at once
+    interval: 5s
+    input_series:
+      - series: 'payments_sagas{status="needs_attention"}'
+        values: "0 2"
+      - series: 'payments_sagas{status="completed"}'
+        values: "5 5"
+    alert_rule_test:
+      - eval_time: 5s
+        alertname: SagasNeedAttention
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: 2 orders were charged and wait for an operator.
+              action: Fix the refusal (e.g. the invoice data), then POST /orders/{id}/retry. Never refund to "fix" it.
+
+  - name: p99 time to charge is recorded from the histogram
+    interval: 1m
+    input_series:
+      - series: 'payments_time_to_charge_seconds_bucket{le="1"}'
+        values: "0+60x10"
+      - series: 'payments_time_to_charge_seconds_bucket{le="2"}'
+        values: "0+100x10"
+      - series: 'payments_time_to_charge_seconds_bucket{le="+Inf"}'
+        values: "0+100x10"
+    promql_expr_test:
+      - expr: payments:time_to_charge:p99_5m
+        eval_time: 10m
+        exp_samples:
+          - labels: "payments:time_to_charge:p99_5m"
+            value: 1.975

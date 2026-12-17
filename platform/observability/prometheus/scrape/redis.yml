@@ -1,0 +1,34 @@
+# The six Valkey nodes, through one redis_exporter (multi-target: /scrape?target=...).
+# The node list is fixed in compose.yaml; it does not depend on any one node answering,
+# as the exporter's cluster discovery would. `az` here is for alerts on a node that does
+# not answer; a live node reports its own AZ (redis_instance_info{availability_zone}).
+scrape_configs:
+  - job_name: redis
+    scrape_interval: 1s  # a failover takes seconds: a 1 s step shows it
+    metrics_path: /scrape
+    static_configs:
+      - targets: ["10.77.0.11:6379", "10.77.0.21:6379"]
+        labels: {demo: redis, az: az-a}
+      - targets: ["10.77.0.12:6379", "10.77.0.22:6379"]
+        labels: {demo: redis, az: az-b}
+      - targets: ["10.77.0.13:6379", "10.77.0.23:6379"]
+        labels: {demo: redis, az: az-c}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: exporter:9121
+
+  - job_name: redis-exporter
+    static_configs:
+      - targets: ["exporter:9121"]
+        labels: {demo: redis}
+
+  # The storm's client-side view: reads by outcome, database load, writes per shard.
+  - job_name: redis-storm
+    scrape_interval: 1s
+    static_configs:
+      - targets: ["storm:8081"]
+        labels: {demo: redis}

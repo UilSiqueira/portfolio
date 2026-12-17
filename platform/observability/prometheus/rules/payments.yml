@@ -1,0 +1,92 @@
+# Alerts for the payments saga. There is no Alertmanager (cost): alerts show in
+# Prometheus and on the Grafana dashboard. Each one says what to do.
+groups:
+  - name: payments-recording
+    rules:
+      - record: payments:orders_created:rate1m
+        expr: sum(rate(payments_orders_created_total{replayed="false"}[1m]))
+      - record: payments:sagas_settled:rate1m
+        expr: sum by (status) (rate(payments_sagas_settled_total[1m]))
+      - record: payments:time_to_charge:p99_5m
+        expr: histogram_quantile(0.99, sum by (le) (rate(payments_time_to_charge_seconds_bucket[5m])))
+
+  - name: payments-alerts
+    rules:
+      - alert: PaymentsMetricsDown
+        expr: up{job="payments"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: The payments runtime is not answering /metrics.
+          action: Check the app container; the supervisor restarts workers, not the process.
+
+      - alert: KafkaBrokerDown
+        expr: min by (broker, rack) (payments_kafka_broker_up) == 0
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "Broker {{ $labels.broker }} ({{ $labels.rack }}) is down."
+          action: Writes continue with 2 in-sync replicas; bring the broker back before a second one fails.
+
+      - alert: KafkaUnderReplicated
+        expr: max(payments_kafka_under_replicated_partitions) > 0
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} partitions have fewer in-sync replicas than replicas."
+          action: A broker is down or slow; check KafkaBrokerDown and the brokers' logs.
+
+      - alert: DeadLettersWaiting
+        expr: sum by (topic) (payments_dlq_waiting) > 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} messages wait in {{ $labels.topic }}."
+          action: Read the x-error header, fix the cause, then replay the DLQ.
+
+      - alert: CircuitOpen
+        expr: max by (provider) (payments_circuit_state) == 2
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "The {{ $labels.provider }} circuit has been open for 2 minutes."
+          action: The provider is down; its consumer is paused and nothing is lost. Check the provider's status page.
+
+      - alert: SagasNeedAttention
+        expr: sum(payments_sagas{status="needs_attention"}) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} orders were charged and wait for an operator."
+          action: Fix the refusal (e.g. the invoice data), then POST /orders/{id}/retry. Never refund to "fix" it.
+
+      - alert: ConsumerLagHigh
+        expr: sum by (group) (payments_kafka_consumer_lag) > 1000
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Group {{ $labels.group }} is {{ $value }} messages behind."
+          action: Add consumers (up to the partition count) or look for a paused or crashing worker.
+
+      - alert: OutboxStuck
+        expr: max(payments_outbox_oldest_seconds) > 30
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: The oldest outbox message has waited {{ $value }}s to be published.
+          action: The relay cannot reach Kafka or is not running; nothing is lost, it is all in Postgres.
+
+      - alert: ChargeSlow
+        expr: payments:time_to_charge:p99_5m > 10
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "p99 from order to captured payment is {{ $value }}s."
+          action: Look at Stripe's latency and the payment group's lag.
+
+      - alert: ReconciliationMismatch
+        expr: max(payments_reconciliation_mismatches) > 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} payments end differently at Stripe than in our records."
+          action: Compare GET /orders/{id} (payment.status and status_at_stripe) and the Stripe events.

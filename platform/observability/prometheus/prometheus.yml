@@ -1,0 +1,20 @@
+# Prometheus for the demos, shared by payments-kafka and redis-cluster. Config as code;
+# the rules in rules/ are unit-tested with `promtool test rules` (tests/).
+#
+# Each demo's scrape jobs live in scrape/<demo>.yml and its rules in rules/<demo>.yml.
+# A demo's compose mounts only its own files, so its Prometheus neither scrapes nor
+# alerts on a demo that is not running; a machine that runs both mounts both.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+rule_files:
+  - rules/*.yml
+
+scrape_config_files:
+  - scrape/*.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

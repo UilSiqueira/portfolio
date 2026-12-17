@@ -1,0 +1,118 @@
+# promtool test rules tests/redis.test.yml  (run from the prometheus/ folder)
+rule_files:
+  - ../rules/redis.yml
+
+evaluation_interval: 5s
+
+tests:
+  - name: a node dies and comes back
+    interval: 10s
+    input_series:
+      - series: 'redis_up{job="redis", instance="10.77.0.12:6379", az="az-b"}'
+        values: "1 0 0 0 0 1"
+    alert_rule_test:
+      - eval_time: 20s
+        alertname: RedisNodeDown
+        exp_alerts: []  # down for 10 s only: not yet
+      - eval_time: 40s
+        alertname: RedisNodeDown
+        exp_alerts:
+          - exp_labels: {severity: warning, job: redis, instance: "10.77.0.12:6379", az: az-b}
+            exp_annotations:
+              summary: "Node 10.77.0.12:6379 (az-b) does not answer."
+              action: >-
+                If it was a primary its replica has taken over; bring the node back and it
+                rejoins as a replica. Until then its shard runs on one copy.
+      - eval_time: 50s
+        alertname: RedisNodeDown
+        exp_alerts: []
+
+  - name: the scrape itself fails (the exporter timed out on a dead node)
+    interval: 10s
+    input_series:
+      - series: 'up{job="redis", instance="10.77.0.22:6379", az="az-b"}'
+        values: "1 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 40s
+        alertname: RedisNodeDown
+        exp_alerts:
+          - exp_labels: {severity: warning, job: redis, instance: "10.77.0.22:6379", az: az-b}
+            exp_annotations:
+              summary: "Node 10.77.0.22:6379 (az-b) does not answer."
+              action: >-
+                If it was a primary its replica has taken over; bring the node back and it
+                rejoins as a replica. Until then its shard runs on one copy.
+
+  - name: the cluster loses a whole shard
+    interval: 5s
+    input_series:
+      - series: 'redis_cluster_state{job="redis", instance="10.77.0.11:6379"}'
+        values: "1 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 20s
+        alertname: RedisClusterDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: redis, instance: "10.77.0.11:6379"}
+            exp_annotations:
+              summary: "10.77.0.11:6379 reports cluster_state:fail: some slots have no primary."
+              action: >-
+                With cluster-require-full-coverage on, every node refuses every write. A shard
+                lost both copies: bring back one of its nodes (it returns with its AOF).
+
+  - name: a primary loses its replica; a replica with no replica of its own is fine
+    interval: 15s
+    input_series:
+      - series: 'redis_connected_slaves{job="redis", instance="10.77.0.11:6379"}'
+        values: "1 0 0 0 0 0"
+      - series: 'redis_instance_info{job="redis", instance="10.77.0.11:6379", role="master", availability_zone="az-a"}'
+        values: "1 1 1 1 1 1"
+      - series: 'redis_connected_slaves{job="redis", instance="10.77.0.22:6379"}'
+        values: "0 0 0 0 0 0"
+      - series: 'redis_instance_info{job="redis", instance="10.77.0.22:6379", role="slave", availability_zone="az-b"}'
+        values: "1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 75s
+        alertname: RedisPrimaryWithoutReplica
+        exp_alerts:
+          - exp_labels: {severity: warning, job: redis, instance: "10.77.0.11:6379", availability_zone: az-a}
+            exp_annotations:
+              summary: "Primary 10.77.0.11:6379 (az-a) has no replica."
+              action: >-
+                One copy only: a second failure loses this shard's data, and WAIT 1 cannot be
+                met. Bring the replica's node back, or move a replica to this shard.
+
+  - name: memory near maxmemory, and no limit set
+    interval: 1m
+    input_series:
+      - series: 'redis_memory_used_bytes{job="redis", instance="10.77.0.11:6379"}'
+        values: "95x6"
+      - series: 'redis_memory_max_bytes{job="redis", instance="10.77.0.11:6379"}'
+        values: "100x6"
+      - series: 'redis_memory_used_bytes{job="redis", instance="10.77.0.12:6379"}'
+        values: "95x6"
+      - series: 'redis_memory_max_bytes{job="redis", instance="10.77.0.12:6379"}'
+        values: "0x6"  # no maxmemory: nothing to compare with
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: RedisMemoryNearLimit
+        exp_alerts:
+          - exp_labels: {severity: warning, job: redis, instance: "10.77.0.11:6379"}
+            exp_annotations:
+              summary: "10.77.0.11:6379 uses 95% of its maxmemory."
+              action: >-
+                Keys with a TTL are evicted first (volatile-lru); keys without one make writes
+                fail with OOM. Find what grows without a TTL, or add memory.
+
+  - name: the hit ratio
+    interval: 15s
+    input_series:
+      - series: 'redis_keyspace_hits_total{job="redis", instance="a"}'
+        values: "0+30x8"
+      - series: 'redis_keyspace_misses_total{job="redis", instance="a"}'
+        values: "0+10x8"
+    promql_expr_test:
+      - expr: redis:keyspace_hit_ratio:rate1m
+        eval_time: 2m
+        exp_samples:
+          - labels: "redis:keyspace_hit_ratio:rate1m"
+            value: 0.75
