@@ -1,0 +1,219 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Secrets in git history (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # gitleaks scans the whole history
+          persist-credentials: false
+      - name: gitleaks
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1
+          git /repo --redact --no-banner
+
+  legal-chat:
+    name: legal-chat (lint, tests, ingest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: projects/legal-chat
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, no third-party action)
+        run: python3 -m pip install --user --no-cache-dir uv==0.13.9
+      - name: Dependencies (from the lockfile)
+        run: uv sync --locked
+      - name: Lint, tests and ingest
+        run: make check
+
+  ops-agent:
+    name: ops-agent (lint, tests, eval)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: projects/ops-agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, no third-party action)
+        run: python3 -m pip install --user --no-cache-dir uv==0.13.9
+      - name: Dependencies (from the lockfile)
+        run: uv sync --locked
+      - name: Lint, tests and eval (DynamoDB simulated with moto, fake model)
+        run: make check
+
+  payments-kafka:
+    name: payments-kafka (lint, tests with Postgres and a 3-broker Kafka)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: projects/payments-kafka
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, no third-party action)
+        run: python3 -m pip install --user --no-cache-dir uv==0.13.9
+      - name: Dependencies (from the lockfile)
+        run: uv sync --locked
+      - name: Kafka cluster (3 brokers in KRaft mode, pinned image digests)
+        run: make up
+      - name: Lint and tests (a throwaway Postgres through Testcontainers; Kafka from compose)
+        env:
+          # Ryuk, Testcontainers' cleanup container, comes only from Docker Hub; the
+          # fixture stops its Postgres itself and the runner is thrown away anyway.
+          TESTCONTAINERS_RYUK_DISABLED: "true"
+        run: make check
+      - name: Demo image builds (the app container behind `make demo`)
+        run: docker build --quiet --tag payments-app:ci .
+      - name: Broker logs on failure
+        if: failure()
+        run: docker compose logs --tail 200 kafka-1 kafka-2 kafka-3
+
+  redis-cluster:
+    name: redis-cluster (lint, tests against a 6-node Valkey cluster)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: projects/redis-cluster
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, no third-party action)
+        run: python3 -m pip install --user --no-cache-dir uv==0.13.9
+      - name: Dependencies (from the lockfile)
+        run: uv sync --locked
+      - name: Cluster (6 Valkey nodes, Postgres, the exporter, the storm and its fault service, Prometheus, Grafana; pinned digests)
+        run: make demo
+      - name: Lint and tests
+        run: make check
+      - name: Node logs on failure
+        if: failure()
+        run: docker compose --profile demo logs --tail 100
+
+  site:
+    name: site (landing page and CloudFront path function, node --test)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tests (the runner's Node; no packages)
+        run: node --test site/tests/*.test.mjs
+
+  infra:
+    name: infra (fmt, validate, tflint, Trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Terraform from ECR Public and Trivy from GHCR, the same digests as on Docker Hub:
+    # Docker Hub refused anonymous pulls from the runners for hours (2026-12-16), which
+    # blocked every deploy.
+    env:
+      TERRAFORM_IMAGE: public.ecr.aws/hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475
+      TFLINT_IMAGE: ghcr.io/terraform-linters/tflint:v0.66.0@sha256:65b9944a9274c4989492c1d79998c2801664bf8a55fddb4bd3a9e6d73a006ddc
+      TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # ECR Public limits anonymous pulls per IP, and the runners share IPs: on
+      # 2026-12-17 it answered "toomanyrequests: Rate exceeded" twice in one hour.
+      - name: Pull the Terraform image (retried)
+        run: |
+          for wait in 5 15 30 60 0; do
+            docker pull --quiet "$TERRAFORM_IMAGE" && exit 0
+            [ "$wait" = 0 ] || { echo "pull refused; again in ${wait}s"; sleep "$wait"; }
+          done
+          exit 1
+      - name: Format
+        run: docker run --rm -v "$PWD/infra:/infra" -w /infra "$TERRAFORM_IMAGE" fmt -check -diff -recursive
+      - name: Validate (no backend, no credentials)
+        run: |
+          for stack in infra/*/; do
+            [ -f "$stack/versions.tf" ] || continue
+            docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/$stack:/work" -w /work \
+              "$TERRAFORM_IMAGE" init -backend=false -input=false
+            docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/$stack:/work" -w /work \
+              "$TERRAFORM_IMAGE" validate
+          done
+      - name: Lint (tflint with the AWS ruleset)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}  # plugin download from GitHub releases (rate limit)
+        run: >-
+          docker run --rm -v "$PWD/infra:/data" -w /data -e GITHUB_TOKEN --entrypoint sh "$TFLINT_IMAGE"
+          -c 'tflint --init --config /data/.tflint.hcl && tflint --recursive --config /data/.tflint.hcl --format compact'
+      - name: Misconfigurations (Trivy, HIGH/CRITICAL fail)
+        run: >-
+          docker run --rm -v "$PWD/infra:/infra:ro" "$TRIVY_IMAGE"
+          config --severity HIGH,CRITICAL --exit-code 1 /infra
+
+  deploy-legal-chat:
+    name: deploy legal-chat (main only)
+    needs: [secrets, legal-chat, infra]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write  # OIDC token for portfolio-gha-deploy (trusted only from main)
+    concurrency:
+      group: deploy-legal-chat
+      cancel-in-progress: false  # never interrupt an apply
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, no third-party action)
+        run: python3 -m pip install --user --no-cache-dir uv==0.13.9
+      - name: Build the Lambda package
+        working-directory: projects/legal-chat
+        run: |
+          uv sync --locked
+          make package
+      - name: Terraform plan and apply (infra/legal-chat)
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: infra/gha-apply.sh legal-chat
+
+  deploy-site:
+    name: deploy site (main only)
+    # Not the Kafka and Redis jobs: the site serves their recordings, not their code, and
+    # their Kafka and Grafana images exist only on Docker Hub, which can refuse pulls.
+    needs: [secrets, site, infra, deploy-legal-chat]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30  # creating or changing a CloudFront distribution takes minutes
+    permissions:
+      contents: read
+      id-token: write  # OIDC token for portfolio-gha-deploy (trusted only from main)
+    concurrency:
+      group: deploy-site
+      cancel-in-progress: false  # never interrupt an apply
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Terraform plan and apply (infra/site)
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: infra/gha-apply.sh site
