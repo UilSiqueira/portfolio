@@ -1,0 +1,2 @@
+# Copy to backend.hcl (ignored by git): bucket = portfolio-tfstate-<account_id>-us-east-2
+bucket = "portfolio-tfstate-123456789012-us-east-2"

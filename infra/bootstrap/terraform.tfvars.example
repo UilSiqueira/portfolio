@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (ignored by git) and fill in.
+account_id               = "123456789012"
+alert_email              = "you@example.com"
+legal_chat_contact_email = "privacy@example.com"
+# Claude Platform on AWS workspace for the legal chat (ADR-0017); leave empty until created.
+legal_chat_claude_workspace_id = ""
+# Bedrock answer and check models the legal chat's role may call (ADR-0018, ADR-0019); the default is enough.
+# legal_chat_answer_models = ["deepseek.v3.2", "openai.gpt-oss-120b-1:0"]

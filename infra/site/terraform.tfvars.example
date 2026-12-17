@@ -1,0 +1,2 @@
+# Copy to terraform.tfvars (ignored by git) for a local plan; CI passes TF_VAR_account_id.
+account_id = "123456789012"
