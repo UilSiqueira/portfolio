@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pagamentos com Kafka: Black Friday</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="demo.css">
+  <script src="theme.js"></script>
+  <script type="module" src="demo.js"></script>
+</head>
+<body class="viz-root">
+  <main>
+    <header>
+      <div>
+        <h1 data-i18n="title">Pagamentos com Kafka: Black Friday</h1>
+        <p id="mode" class="mode"></p>
+        <p id="source" class="source"></p>
+      </div>
+      <span class="actions">
+        <button id="theme" type="button">Tema escuro</button>
+        <button id="lang" type="button">English</button>
+      </span>
+    </header>
+    <p class="lead" data-i18n="lead"></p>
+
+    <section id="live" class="panel" hidden>
+      <h2 data-i18n="liveTitle">Rodar ao vivo</h2>
+      <p id="live-text" class="muted"></p>
+      <div id="live-start" class="row">
+        <button id="start" type="button" class="primary" data-i18n="start">Começar</button>
+      </div>
+      <div id="live-controls" class="row" hidden>
+        <span id="consumer-count"></span>
+        <button id="fewer" type="button" aria-label="−1">−</button>
+        <button id="more" type="button" aria-label="+1">+</button>
+        <button id="kill" type="button" data-i18n="kill">Derrubar um consumidor</button>
+        <button id="zone" type="button" hidden></button>
+        <button id="stop" type="button" data-i18n="stop">Parar de enviar</button>
+      </div>
+      <p id="live-error" class="error" role="alert"></p>
+    </section>
+
+    <section class="player panel" aria-label="time">
+      <div class="row">
+        <button id="play" type="button" class="primary"></button>
+        <label class="muted"><span data-i18n="speed">Velocidade</span>
+          <select id="speed"><option value="1">1×</option><option value="4" selected>4×</option><option value="10">10×</option></select>
+        </label>
+        <output id="clock" class="clock"></output>
+      </div>
+      <div class="track">
+        <input id="time" type="range" min="0" max="1" step="0.5" value="0" aria-labelledby="clock">
+        <div id="marks" class="marks"></div>
+      </div>
+    </section>
+
+    <section id="story" class="panel story" aria-labelledby="story-title" hidden>
+      <div class="story-head">
+        <h2 id="story-title" data-i18n="storyTitle">A história desta execução</h2>
+        <label class="muted"><input id="pause-at" type="checkbox" checked> <span data-i18n="pauseAt">Pausar em cada capítulo</span></label>
+      </div>
+      <ol id="chapters" class="chapters"></ol>
+      <article id="chapter" class="chapter" aria-live="polite">
+        <p id="ch-count" class="muted"></p>
+        <h3 id="ch-title"></h3>
+        <dl class="pcs">
+          <div class="pcs-problem"><dt data-i18n="problem">Problema</dt><dd id="ch-problem"></dd></div>
+          <div class="pcs-cause"><dt data-i18n="cause">Causa</dt><dd id="ch-cause"></dd></div>
+          <div class="pcs-solution"><dt data-i18n="solution">Solução</dt><dd id="ch-solution"></dd></div>
+        </dl>
+        <p class="watch"><span data-i18n="watch">Repare em</span>: <span id="ch-watch"></span></p>
+        <div class="row">
+          <button id="ch-prev" type="button" data-i18n="prev">← Anterior</button>
+          <button id="ch-next" type="button" class="primary" data-i18n="next">Próximo →</button>
+        </div>
+      </article>
+    </section>
+
+    <section id="tiles" class="tiles" aria-live="off"></section>
+
+    <section class="grid">
+      <figure id="card-flow" class="card" data-help="flow"><figcaption data-i18n="chartFlow"></figcaption><div class="legend" id="flow-legend"></div><div class="chart" id="flow"></div></figure>
+      <figure id="card-charge" class="card" data-help="charge"><figcaption data-i18n="chartCharge"></figcaption><div class="legend" id="charge-legend"></div><div class="chart" id="charge"></div></figure>
+      <figure id="card-lanes" class="card wide" data-help="lanes"><figcaption data-i18n="chartLanes"></figcaption><p class="note" data-i18n="lanesNote"></p><div class="legend" id="lanes-legend"></div><div class="chart" id="lanes"></div></figure>
+      <figure id="card-groups" class="card" data-help="groups"><figcaption data-i18n="chartGroups"></figcaption><div class="legend" id="groups-legend"></div><div class="chart" id="groups"></div></figure>
+      <figure id="card-steps" class="card" data-help="steps"><figcaption data-i18n="chartSteps"></figcaption><div class="chart" id="steps"></div></figure>
+      <figure id="card-azs" class="card" data-help="azs"><figcaption data-i18n="azTitle"></figcaption><div id="azs" class="azs"></div><p id="isr" class="muted"></p></figure>
+      <figure id="card-score" class="card" data-help="score"><figcaption data-i18n="scoreTitle"></figcaption><div id="score"></div></figure>
+    </section>
+
+    <details class="panel">
+      <summary data-i18n="tableTitle">Valores neste instante (tabela)</summary>
+      <table id="table"><thead><tr><th data-i18n="tableWhat">Medida</th><th data-i18n="tableValue">Valor</th></tr></thead><tbody></tbody></table>
+    </details>
+    <details class="panel">
+      <summary data-i18n="glossaryTitle">Glossário</summary>
+      <dl id="glossary" class="glossary"></dl>
+    </details>
+    <div id="tooltip" class="tooltip" role="status" hidden></div>
+  </main>
+</body>
+</html>

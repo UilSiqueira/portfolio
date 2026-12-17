@@ -1,0 +1,193 @@
+# Kafka for the saga: three KRaft nodes (broker and controller in each), one per logical
+# AZ, the way PLAN section 1 ("Replicas and availability zones") describes. All three run
+# on one host, so killing a container simulates losing a node, not a zone.
+#
+#   make up     # start the cluster and Postgres (waits until healthy)
+#   make demo   # also the app, Prometheus (:9090) and Grafana (:3000): profile "demo"
+#   make down   # stop and delete the data
+#
+# From the host: localhost:29092, 29093, 29094. Between containers: kafka-N:19092.
+
+name: payments
+
+x-kafka: &kafka
+  image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 > /dev/null 2>&1"]
+    interval: 5s
+    timeout: 10s
+    retries: 30
+    start_period: 10s
+
+x-kafka-env: &kafka-env
+  CLUSTER_ID: "cGF5bWVudHMtc2FnYS0wMQ"
+  KAFKA_PROCESS_ROLES: broker,controller
+  KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:9093,2@kafka-2:9093,3@kafka-3:9093
+  KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9092,CONTROLLER://:9093
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+  KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  # No acknowledged write is lost while one node (one AZ) is down: every partition has 3
+  # replicas, and producers with acks=all need 2 of them in sync.
+  KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+  KAFKA_MIN_INSYNC_REPLICAS: 2
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+  KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"  # topics come from payments.topics, with their settings
+  KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+  # Follower fetching (KIP-392): a consumer with client.rack reads from the replica in its AZ.
+  KAFKA_REPLICA_SELECTOR_CLASS: org.apache.kafka.common.replica.RackAwareReplicaSelector
+  KAFKA_HEAP_OPTS: -Xmx512m -Xms512m
+
+services:
+  kafka-1:
+    <<: *kafka
+    hostname: kafka-1
+    ports: ["127.0.0.1:29092:9092"]
+    environment:
+      <<: *kafka-env
+      KAFKA_NODE_ID: 1
+      KAFKA_BROKER_RACK: az-a
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-1:19092,EXTERNAL://localhost:29092
+    labels: {az: az-a}
+
+  kafka-2:
+    <<: *kafka
+    hostname: kafka-2
+    ports: ["127.0.0.1:29093:9092"]
+    environment:
+      <<: *kafka-env
+      KAFKA_NODE_ID: 2
+      KAFKA_BROKER_RACK: az-b
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-2:19092,EXTERNAL://localhost:29093
+    labels: {az: az-b}
+
+  kafka-3:
+    <<: *kafka
+    hostname: kafka-3
+    ports: ["127.0.0.1:29094:9092"]
+    environment:
+      <<: *kafka-env
+      KAFKA_NODE_ID: 3
+      KAFKA_BROKER_RACK: az-c
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-3:19092,EXTERNAL://localhost:29094
+    labels: {az: az-c}
+
+  postgres:
+    image: public.ecr.aws/docker/library/postgres:17.6-alpine@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: payments
+      POSTGRES_PASSWORD: payments  # local demo only; never exposed beyond 127.0.0.1
+      POSTGRES_DB: payments
+    ports: ["127.0.0.1:25432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payments -d payments"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # `make demo`: the app, Prometheus and Grafana on top of the cluster (profile "demo").
+  app:
+    profiles: [demo]
+    build: .
+    image: payments-app:local
+    restart: unless-stopped
+    environment:
+      PAYMENTS_KAFKA: kafka-1:19092,kafka-2:19092,kafka-3:19092
+      PAYMENTS_DATABASE: postgresql://payments:payments@postgres:5432/payments
+      SIM_LATENCY_MS: "250"  # about what Stripe and SEFAZ take: the work is waiting, like in production
+      PAYMENTS_PROMETHEUS: http://prometheus:9090  # read back at the end of a run
+      PAYMENTS_RECORDINGS: /data/recordings
+      PAYMENTS_KAFKA_SCRAPE: "2"  # seconds between lag readings
+      PAYMENTS_ZONES: http://zones:8090  # the "take down an AZ" button
+    volumes:
+      - recordings:/data/recordings
+    networks: [default, zones]
+    ports:
+      - "127.0.0.1:8080:8080"    # orders API
+      - "127.0.0.1:12111:12111"  # simulators (faults on command)
+      - "127.0.0.1:9464:9464"    # /metrics
+    depends_on:
+      kafka-1: {condition: service_healthy}
+      kafka-2: {condition: service_healthy}
+      kafka-3: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+
+  # The only container with the Docker socket, and it can do one thing: kill or start the
+  # broker of one AZ (payments.zones). No published port; its network is shared with the
+  # app alone and has no way out. Not root: the socket's group only (`make demo` passes it).
+  zones:
+    profiles: [demo]
+    image: payments-app:local
+    command: ["/app/.venv/bin/python", "-m", "payments.zones"]
+    restart: unless-stopped
+    user: "10001"
+    group_add: ["${DOCKER_GID:-65534}"]  # without it: nogroup, and no socket access
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      ZONES_PROJECT: payments
+      ZONES_RESTORE_AFTER: "60"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [zones]
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/zones', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      app: {condition: service_started}
+
+  prometheus:
+    profiles: [demo]
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=2d
+      - --web.enable-lifecycle
+    volumes:
+      # the shared config, with only this demo's scrape jobs and rules
+      - ../../platform/observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../../platform/observability/prometheus/scrape/payments.yml:/etc/prometheus/scrape/payments.yml:ro
+      - ../../platform/observability/prometheus/rules/payments.yml:/etc/prometheus/rules/payments.yml:ro
+    ports: ["127.0.0.1:9090:9090"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/ready"]
+      interval: 5s
+      retries: 20
+
+  grafana:
+    profiles: [demo]
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"   # local demo: read-only dashboards without a login
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}  # local only, 127.0.0.1
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/payments-saga.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      # Its database in memory: everything in it is provisioned from files, and on disk its
+      # first-start migrations took about 20 s.
+      GF_PATHS_DATA: /run/grafana
+    tmpfs: ["/run/grafana:uid=472,gid=0,mode=0770"]
+    volumes:
+      - ../../platform/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../../platform/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      prometheus: {condition: service_healthy}
+
+volumes:
+  recordings: {}  # the app's recorded runs; `make down` deletes them
+
+networks:
+  zones:
+    internal: true  # the app and the zones service only; nothing leaves it

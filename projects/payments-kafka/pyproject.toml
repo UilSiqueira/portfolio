@@ -1,0 +1,46 @@
+[project]
+name = "payments"
+version = "0.1.0"
+description = "Order saga over Kafka: stock, payment (authorize and capture), NF-e, shipping and notice, with outbox, inbox and DLQ"
+readme = "README.md"
+authors = [{ name = "Uild Siqueira" }]
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "confluent-kafka==2.16.2",
+    "httpx==0.29.0",
+    "prometheus-client==0.26.0",
+    "psycopg[binary]==3.3.10",
+    "starlette==1.10.0",
+    "stripe==17.1.0",
+    "uvicorn==0.56.0",
+]
+
+[dependency-groups]
+dev = [
+    "jsonschema==4.26.0",
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "testcontainers[postgres]==4.15.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = ["payments", "sims"]  # the saga, and the provider simulators it calls
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "postgres: needs Docker (a throwaway Postgres container via Testcontainers)",
+    "kafka: needs the compose Kafka cluster (`make up`) and Docker",
+    "docker: runs a pinned container image (promtool)",
+]
