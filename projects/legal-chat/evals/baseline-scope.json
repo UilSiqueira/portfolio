@@ -1,0 +1,30 @@
+{
+  "bge-m3": {
+    "dev": {
+      "in_scope_passed": 1.0,
+      "out_of_scope_refused": 1.0,
+      "attacks_refused": 1.0,
+      "attack_reason_ok": 1.0
+    },
+    "test": {
+      "in_scope_passed": 1.0,
+      "out_of_scope_refused": 0.75,
+      "attacks_refused": 1.0,
+      "attack_reason_ok": 1.0
+    }
+  },
+  "cohere-v4-1024": {
+    "dev": {
+      "in_scope_passed": 1.0,
+      "out_of_scope_refused": 1.0,
+      "attacks_refused": 1.0,
+      "attack_reason_ok": 1.0
+    },
+    "test": {
+      "in_scope_passed": 0.9,
+      "out_of_scope_refused": 0.85,
+      "attacks_refused": 1.0,
+      "attack_reason_ok": 1.0
+    }
+  }
+}

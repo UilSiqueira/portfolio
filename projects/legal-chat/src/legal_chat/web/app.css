@@ -1,0 +1,35 @@
+:root { color-scheme: light dark; --accent: #2f6fdb; --muted: #6b7280; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+h1 { font-size: 1.4rem; margin: 0; }
+.banner { border-left: 3px solid var(--accent); padding: .5rem .75rem; color: var(--muted); }
+label { display: block; font-weight: 600; margin-bottom: .4rem; }
+textarea { width: 100%; font: inherit; padding: .6rem; border-radius: .4rem; border: 1px solid var(--muted); }
+button { font: inherit; cursor: pointer; border-radius: .4rem; border: 1px solid var(--muted); background: transparent; padding: .35rem .7rem; }
+#send { margin-top: .75rem; background: var(--accent); color: #fff; border-color: var(--accent); padding: .5rem 1.2rem; }
+#send:disabled { opacity: .6; cursor: wait; }
+.examples { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.example { font-size: .85rem; text-align: left; }
+#result { margin-top: 1.5rem; }
+#sources li { margin-bottom: .9rem; }
+#sources p { margin: .2rem 0 0; color: var(--muted); font-size: .92rem; }
+a { color: var(--accent); font-weight: 600; }
+.notice { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--muted); padding-top: .6rem; }
+.hint { font-size: .85rem; color: var(--muted); margin: .4rem 0 0; }
+/* The server sets data-mode to the answer model's path, or "preview" (app.py, _page). */
+main[data-mode="preview"] .only-model, main:not([data-mode="preview"]) .only-preview,
+main:not([data-mode="claude"]) .only-claude, main:not([data-mode="bedrock"]) .only-bedrock { display: none; }
+/* The access flow (ADR-0022): only when the server turns it on (app.py, _page). */
+main:not([data-access="on"]) .only-access { display: none; }
+#access { margin: 1rem 0 1.5rem; padding: .75rem 1rem; border: 1px solid var(--muted); border-radius: .4rem; }
+#access p { margin: .3rem 0; }
+#access input[type="email"], #code { font: inherit; padding: .45rem .6rem; border-radius: .4rem; border: 1px solid var(--muted); width: 100%; max-width: 22rem; display: block; margin-bottom: .5rem; }
+#code { max-width: 9rem; letter-spacing: .3em; }
+.check { display: flex; gap: .5rem; align-items: flex-start; font-weight: 400; font-size: .92rem; }
+.check input { margin-top: .3rem; }
+#signup-send, #link-enter, #code-form button[type="submit"] { margin-top: .5rem; background: var(--accent); color: #fff; border-color: var(--accent); }
+#account button { margin-right: .4rem; }
+.notice-access { font-size: .9rem; border-left: 3px solid var(--accent); padding-left: .6rem; }
+footer { margin-top: 2.5rem; font-size: .85rem; color: var(--muted); }

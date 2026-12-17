@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Chat jurídico do consumidor (prévia)</title>
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main data-mode="preview">
+    <header>
+      <h1 data-i18n="title">Chat jurídico do consumidor</h1>
+      <button id="lang" type="button">English</button>
+    </header>
+    <p><a id="inside" href="/demos/chat" data-i18n="inside">Veja por dentro de uma resposta →</a></p>
+    <p class="banner only-preview" data-i18n="banner">Prévia: busca pelo sentido da pergunta e respostas só com as fontes. A resposta escrita pelo modelo ainda não está ligada.</p>
+    <p class="banner only-model" data-i18n="bannerModel">As respostas são escritas por um modelo de IA a partir dos trechos da lei mostrados. Elas explicam o que a lei diz, sem analisar o seu caso.</p>
+    <section id="access" class="only-access" aria-live="polite">
+      <div id="signup" hidden>
+        <p data-i18n="accessLead">Para receber a resposta escrita pelo modelo, entre com seu e-mail: são 10 perguntas a cada 24 horas; depois, é só pedir um novo código.</p>
+        <form id="signup-form">
+          <label for="email" data-i18n="emailLabel">Seu e-mail</label>
+          <input id="email" type="email" autocomplete="email" maxlength="254" required>
+          <label class="check"><input id="transfer" type="checkbox"> <span data-i18n="transfer">Concordo que meu e-mail vá para o Google (Gmail, nos EUA), que entrega o código de acesso.</span></label>
+          <p class="hint" data-i18n="accessNotice">O autor do portfólio guarda seu e-mail, quando você entrou e quantas perguntas fez em cada dia, até 7 dias depois do último uso, para contar suas perguntas e saber quem testou o portfólio. Esses dados ficam na AWS, nos EUA, e não servem para mais nada; o e-mail de acesso sai pelo Gmail e é apagado da conta que o envia. Você pode apagar tudo antes em "Apagar meus dados" ou pelo contato no rodapé; fica só um código que não mostra o e-mail, com o número de perguntas já feitas, até o fim das 24 horas, para que apagar não dê perguntas novas.</p>
+          <button id="signup-send" type="submit" data-i18n="sendCode">Receber o código</button>
+        </form>
+      </div>
+      <form id="code-form" hidden>
+        <label for="code" data-i18n="codeLabel">Enviamos um código de 6 dígitos para o seu e-mail</label>
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+        <button type="submit" data-i18n="enter">Entrar</button>
+        <button id="other-email" type="button" data-i18n="otherEmail">Usar outro e-mail</button>
+      </form>
+      <div id="link-box" hidden>
+        <button id="link-enter" type="button" data-i18n="linkEnter">Entrar no chat</button>
+      </div>
+      <div id="account" hidden>
+        <p><span data-i18n="signedInAs">Conectado como</span> <strong id="account-email"></strong> · <span id="account-left"></span></p>
+        <button id="signout" type="button" data-i18n="signout">Sair</button>
+        <button id="delete" type="button" data-i18n="delete">Apagar meus dados</button>
+      </div>
+      <p id="access-message" class="hint"></p>
+    </section>
+    <form id="ask">
+      <label for="question" data-i18n="label">Sua pergunta sobre direito do consumidor</label>
+      <textarea id="question" maxlength="1500" rows="3" required></textarea>
+      <p class="hint only-preview" data-i18n="privacy">Não escreva dados pessoais (nome, CPF, endereço) nem informações de saúde. A pergunta serve só para buscar a resposta; os registros técnicos guardam o texto por 14 dias, com CPF, e-mail, telefone e cartão mascarados.</p>
+      <p class="hint only-bedrock" data-i18n="privacyBedrock">Não escreva dados pessoais (nome, CPF, endereço) nem informações de saúde. A pergunta, com CPF, e-mail, telefone e cartão mascarados, vai para um modelo de IA na AWS, nos EUA, que não a guarda; os registros técnicos guardam o texto mascarado por 14 dias.</p>
+      <p class="hint only-claude" data-i18n="privacyModel">Não escreva dados pessoais (nome, CPF, endereço) nem informações de saúde. A pergunta, com CPF, e-mail, telefone e cartão mascarados, vai para o modelo da Anthropic, nos EUA, que a guarda por até 30 dias; os registros técnicos guardam o texto mascarado por 14 dias.</p>
+      <div class="examples">
+        <button type="button" class="example" data-i18n="ex1">Comprei pela internet e me arrependi. Posso devolver?</button>
+        <button type="button" class="example" data-i18n="ex2">O produto veio com defeito. Qual o prazo para reclamar?</button>
+        <button type="button" class="example" data-i18n="ex3">Meu nome foi negativado sem aviso. Isso é permitido?</button>
+      </div>
+      <button id="send" type="submit" data-i18n="send">Perguntar</button>
+    </form>
+    <section id="result" hidden aria-live="polite">
+      <p id="text"></p>
+      <ol id="sources"></ol>
+      <p id="reason" class="notice-access" hidden></p>
+      <p id="notice" class="notice"></p>
+    </section>
+    <!--contact-->
+  </main>
+</body>
+</html>

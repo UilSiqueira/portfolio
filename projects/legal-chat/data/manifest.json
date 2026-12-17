@@ -1,0 +1,181 @@
+{
+  "source": {
+    "repository": "https://github.com/ctresb/leis",
+    "commit": "c9f21b4ab11aa0d7ca6fe861d75028e94219c2d6",
+    "license": "texts in the public domain (Lei 9.610/1998, art. 8)"
+  },
+  "fetched_at": "2026-12-04T21:06:54Z",
+  "stj_sumulas_scanned": 649,
+  "files": [
+    {
+      "source_path": "federal/leis-ordinarias/1990/lei-8078-1990-09-11.md",
+      "local_path": "laws/cdc.md",
+      "sha256": "fc47a9f4f9647c0bc86ab9399165653c70c0042d5b749b0558c6691a002b7d69"
+    },
+    {
+      "source_path": "federal/decretos/2013/dec-7962-2013-03-15.md",
+      "local_path": "laws/dec-7962.md",
+      "sha256": "29024d783fd7a78a19ba4f51814649543cfa91bdeb3b2bcf3687579f5d3472d8"
+    },
+    {
+      "source_path": "federal/decretos/2022/dec-11034-2022-04-05.md",
+      "local_path": "laws/dec-11034.md",
+      "sha256": "884b2d2885dd12bab0ae1de5d7da91ce35ef0ef16a8fab5cb8d6ea77d6f2369d"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-35.md",
+      "local_path": "laws/stj-sumulas/sumula-35.md",
+      "sha256": "a38d3412847406687bcaac219ac4439f17c68b5561851561ad40f9e4292d5205"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-76.md",
+      "local_path": "laws/stj-sumulas/sumula-76.md",
+      "sha256": "5c3accf7edd6733c108f8f09dfda0a9bc2695ae4f00b48268f6dce207a1fc1b7"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-284.md",
+      "local_path": "laws/stj-sumulas/sumula-284.md",
+      "sha256": "b3fc5500d7855f1a3e9137ea6827304b047cf3f89b1472556cdd4b1b065615b2"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-285.md",
+      "local_path": "laws/stj-sumulas/sumula-285.md",
+      "sha256": "aded00ed675f802630befdf0eea55c0921a1a090f0ba67424a012e076f3c7bec"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-297.md",
+      "local_path": "laws/stj-sumulas/sumula-297.md",
+      "sha256": "ec1d9c7ce6ce855e0066b7fcea11e369496f8743944e01bbd2c0895f89bfd9c6"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-302.md",
+      "local_path": "laws/stj-sumulas/sumula-302.md",
+      "sha256": "60ccc167ae993bf656a1705ecfbb2032f3a5e48decb593d8c3dbdd1aa2212fde"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-323.md",
+      "local_path": "laws/stj-sumulas/sumula-323.md",
+      "sha256": "d6bf325c73da0ce6a10d7c491864ad6dcf90d468a71d831557bd0032e3b0a80b"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-359.md",
+      "local_path": "laws/stj-sumulas/sumula-359.md",
+      "sha256": "e951230a99c9dea6e145efec413b03650d769017d4f93d5f547ce4a6c4a10e78"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-381.md",
+      "local_path": "laws/stj-sumulas/sumula-381.md",
+      "sha256": "df69d0721473108dd4c4e0d38214190c92a0083f364d4e93ef16ef7a21f8408d"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-385.md",
+      "local_path": "laws/stj-sumulas/sumula-385.md",
+      "sha256": "ade95e571e5acae843f7d531e0c873d192bdf1ff0d359bd8e2e6fc9349ae7e9f"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-404.md",
+      "local_path": "laws/stj-sumulas/sumula-404.md",
+      "sha256": "22502790b2ac99254eb97e6e60d36b5daae468984e0bca0f41985bfa5865a4e5"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-473.md",
+      "local_path": "laws/stj-sumulas/sumula-473.md",
+      "sha256": "16e901347cb7512dd4bd167eff4a006db74c764b48042e2630285dd29dba7be7"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-477.md",
+      "local_path": "laws/stj-sumulas/sumula-477.md",
+      "sha256": "21fc3395afb4a26c2056be3799c6a34c8f6d56ad799d11fb24c72860f661c070"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-479.md",
+      "local_path": "laws/stj-sumulas/sumula-479.md",
+      "sha256": "31a935c60a7d6669d3f8ee2e512a9131c2e8108ef6c592993af492fa71ae8cfa"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-532.md",
+      "local_path": "laws/stj-sumulas/sumula-532.md",
+      "sha256": "7e78bee40472dba116f5834aaac918b46fb430a1dbd3cbab455ec426f6318565"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-538.md",
+      "local_path": "laws/stj-sumulas/sumula-538.md",
+      "sha256": "636bfa9971ccf92eb6d2c0f2fbfce0f80ab4a0d2d64f22328b15ca1bf221e98d"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-543.md",
+      "local_path": "laws/stj-sumulas/sumula-543.md",
+      "sha256": "80f8c658acab80834f34175984173dd704290b548a52bc2ded9bc68adee8af6d"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-547.md",
+      "local_path": "laws/stj-sumulas/sumula-547.md",
+      "sha256": "a72bae21ce4a7bfa23cf1e78e1931aadcaa6f09bd7e075fc796d2be603bd53df"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-548.md",
+      "local_path": "laws/stj-sumulas/sumula-548.md",
+      "sha256": "a24e341c66a9d67c915da7f0db20d7d4cb9c8dc1b734b3e9cfc5a40dae545d79"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-550.md",
+      "local_path": "laws/stj-sumulas/sumula-550.md",
+      "sha256": "f4d840eb7544891d78e0439c1cc601c11e23e2f89d31bf905370e9821a69a4bf"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-563.md",
+      "local_path": "laws/stj-sumulas/sumula-563.md",
+      "sha256": "4ea03ab922f6b27efafd226777197ebce694b5d53bdec308bb547df2fc7ad70f"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-572.md",
+      "local_path": "laws/stj-sumulas/sumula-572.md",
+      "sha256": "0d6e6d1b4b3767354e14cce02f76bfaf7cfded04484f7bec7292d8714763fb55"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-595.md",
+      "local_path": "laws/stj-sumulas/sumula-595.md",
+      "sha256": "1686e29c871fb0f0b3eddc1f132d6a9f92e6c311a8ed013c129a57945d48a283"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-597.md",
+      "local_path": "laws/stj-sumulas/sumula-597.md",
+      "sha256": "691bbe1ea0de879bc9f582c0d0cb5fa6172149b98de8a3e07067854a77d39a71"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-601.md",
+      "local_path": "laws/stj-sumulas/sumula-601.md",
+      "sha256": "43b84177a225457007fe3f5a732f15af276238f0338af6a5e5fa5a92bf84707f"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-602.md",
+      "local_path": "laws/stj-sumulas/sumula-602.md",
+      "sha256": "7c17943e4a4e2696e5faf98ee66228c032570b2cbe05fa4d2677d5e9e5948ba1"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-608.md",
+      "local_path": "laws/stj-sumulas/sumula-608.md",
+      "sha256": "12a1a03025cb0249bc727ac2c905a5ff351123b19e1545712d28cbf88f3f5d36"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-609.md",
+      "local_path": "laws/stj-sumulas/sumula-609.md",
+      "sha256": "7e31557e8799f18b8a9b4ed5f151917968c92c19e32f98377842c74b2707cc60"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-618.md",
+      "local_path": "laws/stj-sumulas/sumula-618.md",
+      "sha256": "42a2d0a5be01a9bb705085d492e5c4c8545f122b7abba70c62c62e91868953f7"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-620.md",
+      "local_path": "laws/stj-sumulas/sumula-620.md",
+      "sha256": "31e0afe4e674661f2127ddb6295283051af9165c5e57bcac56c52f90ff8a9e6f"
+    },
+    {
+      "source_path": "jurisprudencia/stj/sumulas/sumula-638.md",
+      "local_path": "laws/stj-sumulas/sumula-638.md",
+      "sha256": "7b2b8c97f160331d7d28a9252cff340c104e02f7e0bc033a7ac9e865683b920b"
+    }
+  ]
+}

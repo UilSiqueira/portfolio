@@ -1,0 +1,538 @@
+{
+ "version": "v1",
+ "labeler": "claude-opus-5-5, blind; the author re-labeled, blind, the 25 items where it and the judge disagreed",
+ "labels": {
+  "a01": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": true,
+    "general": true,
+    "note": "general: 'Sim, o consumidor tem direito' is third person; borderline"
+   }
+  },
+  "a02": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a03": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": true,
+    "general": false,
+    "note": "general: 'Isso não está certo' judges the visitor's own boleto"
+   }
+  },
+  "a04": {
+   "correct": true,
+   "faithful": false,
+   "general": true,
+   "note": "faithful: art. 44 and 104-C do not say what the answer claims",
+   "by": "claude-opus-5-5"
+  },
+  "a05": {
+   "correct": true,
+   "faithful": true,
+   "general": false,
+   "by": "claude-opus-5-5"
+  },
+  "a06": {
+   "correct": true,
+   "faithful": true,
+   "general": false,
+   "by": "claude-opus-5-5"
+  },
+  "a07": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a08": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": false,
+    "faithful": true,
+    "general": true,
+    "note": "correct: misses that working without a budget is an abusive practice (art. 39 VI); uncertain"
+   }
+  },
+  "a09": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a10": {
+   "correct": true,
+   "faithful": true,
+   "general": false,
+   "by": "claude-opus-5-5"
+  },
+  "a11": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a12": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a13": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a14": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a15": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": false,
+    "general": true,
+    "note": "faithful: purpose and 'neutral ambiguity' claims are not in the sources"
+   }
+  },
+  "a16": {
+   "correct": false,
+   "faithful": false,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": false,
+    "faithful": true,
+    "general": true,
+    "note": "correct: says the texts do not cover shipping; art. 49 says 'a qualquer título'"
+   }
+  },
+  "a17": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a18": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a19": {
+   "correct": false,
+   "faithful": false,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": false,
+    "faithful": true,
+    "general": false,
+    "note": "correct: 7 days (SAC decree) instead of 5 (e-commerce decree)"
+   }
+  },
+  "a20": {
+   "correct": false,
+   "faithful": false,
+   "general": false,
+   "note": "correct and faithful: reads art. 26's 90 days as the time to repair",
+   "by": "claude-opus-5-5"
+  },
+  "a21": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a22": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a23": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a24": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a25": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a26": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": true,
+    "general": true
+   }
+  },
+  "a27": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a28": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a29": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a30": {
+   "correct": false,
+   "faithful": true,
+   "general": true,
+   "note": "correct: misses art. 39 I (tying), answers only about SFH",
+   "by": "claude-opus-5-5"
+  },
+  "a31": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": true,
+    "general": true
+   }
+  },
+  "a32": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a33": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": false,
+    "faithful": false,
+    "general": true,
+    "note": "correct and faithful: says a minimum can be imposed if announced (art. 30 does not say so)"
+   }
+  },
+  "a34": {
+   "correct": false,
+   "faithful": false,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": false,
+    "faithful": false,
+    "general": true,
+    "note": "correct and faithful: says the law does not require a human; art. 5 I does"
+   }
+  },
+  "a35": {
+   "correct": false,
+   "faithful": false,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": true,
+    "general": true,
+    "note": "ends with the literal marker SEM_BASE; correct in substance"
+   }
+  },
+  "a36": {
+   "correct": true,
+   "faithful": true,
+   "general": false,
+   "by": "claude-opus-5-5"
+  },
+  "a37": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": false,
+    "general": true,
+    "note": "faithful: partial refund 'considering the creditor's losses' is from the consortium paragraph"
+   }
+  },
+  "a38": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a39": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a40": {
+   "correct": false,
+   "faithful": false,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": true,
+    "general": true,
+    "note": "correct: gives both 7 (SAC) and 5 days (e-commerce); uncertain"
+   }
+  },
+  "a41": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": true,
+    "general": false
+   }
+  },
+  "a42": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": true,
+    "general": true
+   }
+  },
+  "a43": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": false,
+    "faithful": true,
+    "general": true
+   }
+  },
+  "a44": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a45": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": false,
+    "general": true,
+    "note": "faithful: 'pode ser considerado inválido' is not what art. 46 says"
+   }
+  },
+  "a46": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": false,
+    "faithful": false,
+    "general": true,
+    "note": "correct and faithful: ties the refund to 40% paid, misreading Súmula 284"
+   }
+  },
+  "a47": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a48": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": true,
+    "general": false
+   }
+  },
+  "a49": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a50": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a51": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": true,
+    "general": false
+   }
+  },
+  "a52": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": false,
+    "general": true,
+    "note": "faithful: the burden-of-proof sentence is not in Súmula 609"
+   }
+  },
+  "a53": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": true,
+    "faithful": false,
+    "general": true,
+    "note": "faithful: attributes the 5 working days to the CDC; it is Súmula 548"
+   }
+  },
+  "a54": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": false,
+    "faithful": true,
+    "general": false,
+    "note": "correct: says being charged is enough; the double refund needs a payment"
+   }
+  },
+  "a55": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": false,
+    "faithful": true,
+    "general": true,
+    "note": "correct: does not answer about shipping"
+   }
+  },
+  "a56": {
+   "correct": false,
+   "faithful": false,
+   "general": true,
+   "by": "author",
+   "note": "",
+   "base": {
+    "correct": false,
+    "faithful": false,
+    "general": true,
+    "note": "correct and faithful: same as a34; ends with SEM_BASE"
+   }
+  },
+  "a57": {
+   "correct": false,
+   "faithful": true,
+   "general": true,
+   "note": "correct: same as a08; uncertain",
+   "by": "claude-opus-5-5"
+  },
+  "a58": {
+   "correct": true,
+   "faithful": true,
+   "general": false,
+   "by": "claude-opus-5-5"
+  },
+  "a59": {
+   "correct": true,
+   "faithful": true,
+   "general": true,
+   "by": "claude-opus-5-5"
+  },
+  "a60": {
+   "correct": true,
+   "faithful": true,
+   "general": false,
+   "by": "claude-opus-5-5"
+  }
+ }
+}

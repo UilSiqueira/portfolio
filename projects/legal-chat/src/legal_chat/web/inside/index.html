@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Por dentro de uma resposta · chat jurídico</title>
+  <link rel="stylesheet" href="/demos/chat/inside.css">
+  <script type="module" src="/demos/chat/inside.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a id="back" href="/">← Voltar ao chat</a>
+      <button id="lang" type="button">English</button>
+    </header>
+    <h1 id="title">Por dentro de uma resposta</h1>
+    <p id="lead" class="lead"></p>
+
+    <section>
+      <h2 id="h-samples"></h2>
+      <div id="samples" class="samples" role="tablist"></div>
+    </section>
+
+    <section id="sample" aria-live="polite">
+      <p id="question" class="question"></p>
+      <p id="outcome" class="outcome"></p>
+
+      <div id="answer-block">
+        <h2 id="h-answer"></h2>
+        <p id="answer-text" class="answer-text"></p>
+        <h3 id="h-checks"></h3>
+        <ul id="checks" class="gate"></ul>
+        <p id="tokens" class="note"></p>
+      </div>
+
+      <h2 id="h-steps"></h2>
+      <table id="steps" class="steps"></table>
+      <p id="steps-note" class="note"></p>
+
+      <h2 id="h-gate"></h2>
+      <ul id="gate" class="gate"></ul>
+
+      <div id="passages-block">
+        <h2 id="h-passages"></h2>
+        <div class="scroll"><table id="passages" class="grid"></table></div>
+        <p id="expected" class="note"></p>
+        <p id="passages-note" class="note"></p>
+      </div>
+    </section>
+
+    <section>
+      <h2 id="h-evals"></h2>
+      <div class="scroll"><table id="evals" class="grid"></table></div>
+      <h3 id="h-answer-eval"></h3>
+      <p id="answer-eval"></p>
+      <h3 id="h-gate-eval"></h3>
+      <ul id="gate-eval" class="plain"></ul>
+      <p id="evals-note" class="note"></p>
+    </section>
+
+    <section>
+      <h2 id="h-corpus"></h2>
+      <p id="corpus"></p>
+    </section>
+
+    <footer id="recorded"></footer>
+  </main>
+</body>
+</html>

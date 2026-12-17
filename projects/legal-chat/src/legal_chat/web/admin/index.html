@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Painel do portfólio</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script type="module" src="/admin.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Painel do portfólio</h1>
+      <button id="signout" type="button" hidden>Sair</button>
+    </header>
+
+    <form id="login" hidden>
+      <label for="email">Seu e-mail de admin</label>
+      <input id="email" type="email" autocomplete="email" required>
+      <button type="submit">Receber o código</button>
+    </form>
+    <form id="code-form" hidden>
+      <label for="code">Código enviado ao seu e-mail (se for o endereço de admin)</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+      <button type="submit">Entrar</button>
+    </form>
+    <p id="message" class="muted"></p>
+
+    <section id="panel" hidden>
+      <h2>Quem usou o chat</h2>
+      <p class="muted">Registros dos últimos 7 dias de uso. Horários de São Paulo.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th>E-mail</th><th>Cadastro</th><th>Entradas</th><th>Última entrada</th>
+            <th>Perguntas</th><th>Por dia</th><th>Última pergunta</th><th>Apagado em</th>
+          </tr></thead>
+          <tbody id="visitors"></tbody>
+        </table>
+      </div>
+      <p id="no-visitors" class="muted" hidden>Ninguém nos últimos 7 dias.</p>
+
+      <h2>Visitas ao site</h2>
+      <p class="muted">Requisições por dia (UTC) no CloudFront, últimos 14 dias. Conta requisições, não pessoas; robôs entram. Páginas mais vistas e de onde vieram: console da AWS, CloudFront, "Reports and analytics".</p>
+      <ol id="visits" class="bars"></ol>
+      <p id="no-visits" class="muted" hidden>As métricas do CloudFront não responderam agora.</p>
+    </section>
+  </main>
+</body>
+</html>

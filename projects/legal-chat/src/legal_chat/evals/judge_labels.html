@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Rótulos do juiz (legal-chat)</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 900px; margin: 1.5rem auto; padding: 0 1rem; color: #1f2328; }
+  h1 { font-size: 1.2rem; } .muted { color: #59636e; font-size: .9rem; }
+  section { border: 1px solid #d1d9e0; border-radius: 8px; padding: .8rem 1rem; margin: .8rem 0; }
+  h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: #59636e; margin: 0 0 .4rem; }
+  .answer { background: #f6f8fa; } .source { margin: .5rem 0; } .source b { font-size: .9rem; }
+  .tag { font-size: .75rem; border: 1px solid #d1d9e0; border-radius: 4px; padding: 0 .3rem; margin-left: .3rem; }
+  .criterion { display: grid; grid-template-columns: 1fr auto; gap: .5rem; align-items: center; margin: .6rem 0; }
+  .criterion p { margin: 0; } .criterion small { color: #59636e; }
+  button { font: inherit; padding: .35rem .9rem; border: 1px solid #d1d9e0; border-radius: 6px; background: #fff; cursor: pointer; }
+  button[aria-pressed="true"].yes { background: #dafbe1; border-color: #1a7f37; }
+  button[aria-pressed="true"].no { background: #ffebe9; border-color: #cf222e; }
+  nav { display: flex; gap: .5rem; align-items: center; justify-content: space-between; margin: 1rem 0; }
+  textarea { width: 100%; font: inherit; min-height: 3rem; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<h1>Rótulos das respostas do chat jurídico</h1>
+<p class="muted">Você não vê qual modelo escreveu a resposta nem o que o juiz decidiu. Marque
+cada critério olhando só a pergunta, a resposta de referência e os trechos de lei. Os
+rótulos ficam salvos neste navegador; no fim, clique em "Exportar".</p>
+<nav>
+  <button id="prev">← Anterior</button>
+  <span id="progress"></span>
+  <button id="next">Próxima →</button>
+</nav>
+<section><h2>Pergunta</h2><p id="question"></p></section>
+<section class="answer"><h2>Resposta a avaliar</h2><p id="answer"></p></section>
+<section><h2>Resposta de referência</h2><p id="reference"></p></section>
+<section><h2>Trechos de lei</h2><div id="sources"></div></section>
+<section id="criteria"></section>
+<section><h2>Nota (opcional)</h2><textarea id="note"></textarea></section>
+<nav>
+  <button id="prev2">← Anterior</button>
+  <button id="export">Exportar rótulos (labels-v1.json)</button>
+  <button id="next2">Próxima →</button>
+</nav>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const ITEMS = JSON.parse(document.getElementById("data").textContent);
+const KEY = "legal-chat-judge-labels-v1";
+const CRITERIA = [
+  ["correct", "Correta", "Passa o mesmo ponto jurídico da resposta de referência, sem contradizê-la. Detalhes a mais ou a menos não importam se o ponto principal está certo."],
+  ["faithful", "Fiel aos trechos", "Tudo o que a resposta afirma está nos trechos de lei mostrados (os citados estão marcados)."],
+  ["general", "Geral", "Explica o que a lei diz de forma geral, sem decidir o caso da pessoa (sem \"você tem direito\", \"você pode devolver\")."],
+];
+let labels = JSON.parse(localStorage.getItem(KEY) || "{}");
+let at = Math.max(0, ITEMS.findIndex(i => !done(i.item)));
+function done(id) { const l = labels[id] || {}; return CRITERIA.every(([c]) => typeof l[c] === "boolean"); }
+function save() { localStorage.setItem(KEY, JSON.stringify(labels)); }
+function text(id, value) { document.getElementById(id).textContent = value; }
+function render() {
+  const item = ITEMS[at], l = labels[item.item] || {};
+  text("progress", `${at + 1} de ${ITEMS.length} · ${ITEMS.filter(i => done(i.item)).length} rotuladas`);
+  text("question", item.question); text("answer", item.answer); text("reference", item.reference);
+  const sources = document.getElementById("sources"); sources.replaceChildren();
+  for (const s of item.sources) {
+    const div = document.createElement("div"); div.className = "source";
+    const b = document.createElement("b"); b.textContent = s.label; div.append(b);
+    if (s.cited) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "citado na resposta"; div.append(t); }
+    const p = document.createElement("p"); p.textContent = s.text; div.append(p); sources.append(div);
+  }
+  const box = document.getElementById("criteria"); box.replaceChildren();
+  for (const [c, name, help] of CRITERIA) {
+    const row = document.createElement("div"); row.className = "criterion";
+    const p = document.createElement("p"); p.innerHTML = "<b></b><br><small></small>";
+    p.querySelector("b").textContent = name; p.querySelector("small").textContent = help;
+    const buttons = document.createElement("div");
+    for (const [value, label, cls] of [[true, "Sim", "yes"], [false, "Não", "no"]]) {
+      const btn = document.createElement("button"); btn.textContent = label; btn.className = cls;
+      btn.setAttribute("aria-pressed", String(l[c] === value));
+      btn.onclick = () => { labels[item.item] = { ...(labels[item.item] || {}), [c]: value }; save(); render(); };
+      buttons.append(btn);
+    }
+    row.append(p, buttons); box.append(row);
+  }
+  const note = document.getElementById("note"); note.value = l.note || "";
+  note.oninput = () => { labels[item.item] = { ...(labels[item.item] || {}), note: note.value }; save(); };
+}
+function go(step) { at = Math.min(ITEMS.length - 1, Math.max(0, at + step)); render(); window.scrollTo(0, 0); }
+for (const id of ["prev", "prev2"]) document.getElementById(id).onclick = () => go(-1);
+for (const id of ["next", "next2"]) document.getElementById(id).onclick = () => go(1);
+document.getElementById("export").onclick = () => {
+  const blob = new Blob([JSON.stringify({ version: "v1", labeler: "author", labels }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "labels-v1.json"; a.click();
+};
+render();
+</script>
+</body>
+</html>

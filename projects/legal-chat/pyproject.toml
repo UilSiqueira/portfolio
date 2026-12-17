@@ -1,0 +1,41 @@
+[project]
+name = "legal-chat"
+version = "0.1.0"
+description = "Consumer-law chat with RAG over the Brazilian Consumer Defense Code (CDC)"
+readme = "README.md"
+authors = [{ name = "Uild Siqueira" }]
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    # Claude through Claude Platform on AWS (ADR-0017). The `aws` extra brings boto3 and
+    # botocore for SigV4; the Lambda runtime already has them, so the package leaves them out.
+    "anthropic[aws]==2.20.0",
+    "snowballstemmer==3.1.1",
+]
+
+[dependency-groups]
+bedrock = [
+    "boto3==1.44.20",
+]
+openai = ["openai==3.69.0"]
+dev = ["moto[dynamodb]==5.2.7", "pytest==8.4.2", "ruff==0.14.6"]
+local-embeddings = [
+    "numpy==2.5.4",
+    "onnxruntime==1.31.1",
+    "tokenizers==0.23.3",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["network: needs internet access (skipped by default)"]
+addopts = "-m 'not network'"

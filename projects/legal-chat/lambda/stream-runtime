@@ -1,0 +1,6 @@
+#!/bin/sh
+# Lambda runs this in place of the managed Python runtime's client (AWS_LAMBDA_EXEC_WRAPPER,
+# set in infra/legal-chat): it starts legal_chat.stream_runtime, which streams responses
+# (ADR-0020). The managed runtime's own command, passed as arguments, is not run.
+export PYTHONPATH="${LAMBDA_TASK_ROOT:-/var/task}${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -u -m legal_chat.stream_runtime
