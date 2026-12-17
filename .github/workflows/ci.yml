@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # A manual run of main (tests and deploys), without a commit: after a bootstrap apply,
+  # or when a push did not start a run.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -170,7 +173,7 @@ jobs:
   deploy-legal-chat:
     name: deploy legal-chat (main only)
     needs: [secrets, legal-chat, infra]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -200,7 +203,7 @@ jobs:
     # Not the Kafka and Redis jobs: the site serves their recordings, not their code, and
     # their Kafka and Grafana images exist only on Docker Hub, which can refuse pulls.
     needs: [secrets, site, infra, deploy-legal-chat]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 30  # creating or changing a CloudFront distribution takes minutes
     permissions:
