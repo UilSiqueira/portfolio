@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Redis Cluster: tempestade de tráfego</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="demo.css">
+  <script src="theme.js"></script>
+  <script type="module" src="demo.js"></script>
+</head>
+<body class="viz-root">
+  <main>
+    <header>
+      <div>
+        <h1 data-i18n="title">Redis Cluster: tempestade de tráfego</h1>
+        <p id="mode" class="mode"></p>
+        <p id="source" class="source"></p>
+      </div>
+      <span class="actions">
+        <button id="theme" type="button">Tema escuro</button>
+        <button id="lang" type="button">English</button>
+      </span>
+    </header>
+    <p class="lead" data-i18n="lead"></p>
+
+    <section id="live" class="panel" hidden>
+      <h2 data-i18n="liveTitle">Rodar ao vivo</h2>
+      <p id="live-text" class="muted"></p>
+      <div id="live-start" class="row">
+        <label class="muted"><span data-i18n="placement">Distribuição das réplicas</span>
+          <select id="placement">
+            <option value="right" data-i18n="placementRight">certa</option>
+            <option value="wrong" data-i18n="placementWrong">errada</option>
+          </select>
+        </label>
+        <button id="start" type="button" class="primary" data-i18n="start">Começar</button>
+        <span class="muted" data-i18n="reform"></span>
+      </div>
+      <div id="live-controls" hidden>
+        <div class="row">
+          <button id="kill" type="button"></button>
+          <button id="partition" type="button"></button>
+          <button id="zone" type="button"></button>
+          <button id="heal" type="button" data-i18n="heal">Religar tudo</button>
+          <button id="reshard-legacy" type="button" data-i18n="reshardLegacy"></button>
+          <button id="reshard-atomic" type="button" data-i18n="reshardAtomic"></button>
+          <button id="stop" type="button" data-i18n="stop">Parar</button>
+        </div>
+        <p class="note" data-i18n="faultNote"></p>
+      </div>
+      <p id="live-error" class="error" role="alert"></p>
+    </section>
+
+    <section class="player panel" aria-label="time">
+      <div class="row">
+        <button id="play" type="button" class="primary"></button>
+        <label class="muted"><span data-i18n="speed">Velocidade</span>
+          <select id="speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="5">5×</option></select>
+        </label>
+        <output id="clock" class="clock"></output>
+      </div>
+      <div class="track">
+        <input id="time" type="range" min="0" max="1" step="0.5" value="0" aria-labelledby="clock">
+        <div id="marks" class="marks"></div>
+      </div>
+    </section>
+
+    <section id="story" class="panel story" aria-labelledby="story-title" hidden>
+      <div class="story-head">
+        <h2 id="story-title" data-i18n="storyTitle">A história desta execução</h2>
+        <label class="muted"><input id="pause-at" type="checkbox" checked> <span data-i18n="pauseAt">Pausar em cada capítulo</span></label>
+      </div>
+      <ol id="chapters" class="chapters"></ol>
+      <article id="chapter" class="chapter" aria-live="polite">
+        <p id="ch-count" class="muted"></p>
+        <h3 id="ch-title"></h3>
+        <dl class="pcs">
+          <div class="pcs-problem"><dt data-i18n="problem">Problema</dt><dd id="ch-problem"></dd></div>
+          <div class="pcs-cause"><dt data-i18n="cause">Causa</dt><dd id="ch-cause"></dd></div>
+          <div class="pcs-solution"><dt data-i18n="solution">Solução</dt><dd id="ch-solution"></dd></div>
+        </dl>
+        <p class="watch"><span data-i18n="watch">Repare em</span>: <span id="ch-watch"></span></p>
+        <div class="row">
+          <button id="ch-prev" type="button" data-i18n="prev">← Anterior</button>
+          <button id="ch-next" type="button" class="primary" data-i18n="next">Próximo →</button>
+        </div>
+      </article>
+    </section>
+
+    <section id="tiles" class="tiles" aria-live="off"></section>
+
+    <section class="grid">
+      <figure id="card-nodes" class="card wide" data-help="nodes"><figcaption data-i18n="chartNodes"></figcaption><p class="note" data-i18n="nodesNote"></p><div class="legend" id="nodes-legend"></div><div class="chart" id="nodes"></div></figure>
+      <figure id="card-reads" class="card wide" data-help="reads"><figcaption data-i18n="chartReads"></figcaption><p class="note" data-i18n="readsNote"></p><div class="legend" id="reads-legend"></div><div class="chart" id="reads"></div></figure>
+      <figure id="card-writes" class="card" data-help="writes"><figcaption data-i18n="chartWrites"></figcaption><div class="legend" id="writes-legend"></div><div class="chart" id="writes"></div></figure>
+      <figure id="card-latency" class="card" data-help="latency"><figcaption data-i18n="chartLatency"></figcaption><div class="legend" id="latency-legend"></div><div class="chart" id="latency"></div></figure>
+      <figure id="card-slots" class="card wide" data-help="slots"><figcaption data-i18n="chartSlots"></figcaption><p class="note" data-i18n="slotsNote"></p><div class="legend" id="slots-legend"></div><div class="chart" id="slots"></div></figure>
+      <figure id="card-redirects" class="card wide" data-help="redirects"><figcaption data-i18n="chartRedirects"></figcaption><div class="legend" id="redirects-legend"></div><div class="chart" id="redirects"></div></figure>
+      <figure id="card-score" class="card wide" data-help="score"><figcaption data-i18n="scoreTitle"></figcaption><div id="score"></div></figure>
+    </section>
+
+    <details class="panel">
+      <summary data-i18n="tableTitle">Valores neste instante (tabela)</summary>
+      <table id="table"><thead><tr><th data-i18n="tableWhat">Medida</th><th data-i18n="tableValue">Valor</th></tr></thead><tbody></tbody></table>
+    </details>
+    <details class="panel">
+      <summary data-i18n="glossaryTitle">Glossário</summary>
+      <dl id="glossary" class="glossary"></dl>
+    </details>
+    <div id="tooltip" class="tooltip" role="status" hidden></div>
+  </main>
+</body>
+</html>

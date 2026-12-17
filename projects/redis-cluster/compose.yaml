@@ -1,0 +1,236 @@
+# Redis Cluster on Valkey: 6 nodes, 2 per logical AZ. Each node knows its AZ
+# (`availability-zone`, Valkey 8.0+), as each Kafka broker knows its rack.
+#
+# Which node is a primary and which replica follows which primary is decided by
+# `python -m rcluster.bootstrap` (`make up`), not here: Redis Cluster has no placement
+# by AZ, so the bootstrap puts every replica in another AZ than its primary.
+#
+# Two networks, so a network partition can be made without cutting the clients off:
+# - `clients` (10.77.0.x): what clients use. The host (tests, the load generator) reaches
+#   the nodes here (Linux); `cluster-announce-client-ipv4` tells clients this address.
+# - `bus` (10.77.1.x, internal): the cluster bus and replication (`cluster-announce-ip`).
+#   `docker network disconnect rcluster_bus <node>` isolates a node from the others while
+#   clients can still write to it: the split brain the demo shows.
+#
+# The labels name each node for the fault service (src/rcluster/faults.py): its client
+# address, and the bus address it gets back when a partition heals.
+#
+# Postgres is the "slow database" the cache sits in front of (src/rcluster/catalog.py).
+name: rcluster
+
+x-node: &node
+  image: ghcr.io/valkey-io/valkey:9.1.5-alpine@sha256:032c1b5d24d87497ad29fb4aeaad05205cf04a3659fa2971fb7a0c33644e6fee
+  restart: unless-stopped
+  # Shared by every node; each adds its AZ through VALKEY_EXTRA_FLAGS, which the image's
+  # entrypoint appends. cluster-node-timeout: a node silent for 5 s is failed (the
+  # failover the demo shows). maxmemory: 128 MB per node on the shared demo machine;
+  # when full, only keys with a TTL are evicted (cache entries, rate-limit windows).
+  command: >-
+    valkey-server --port 6379 --cluster-enabled yes --cluster-config-file nodes.conf
+    --cluster-node-timeout 5000 --appendonly yes --save ""
+    --maxmemory 128mb --maxmemory-policy volatile-lru
+  healthcheck:
+    test: ["CMD", "valkey-cli", "ping"]
+    interval: 2s
+    timeout: 2s
+    retries: 15
+
+services:
+  node-a1:
+    <<: *node
+    environment:
+      VALKEY_EXTRA_FLAGS: >-
+        --availability-zone az-a --cluster-announce-ip 10.77.1.11
+        --cluster-announce-client-ipv4 10.77.0.11
+    labels: {az: az-a, node: a1, addr: "10.77.0.11:6379", bus_ip: 10.77.1.11}
+    networks:
+      clients: {ipv4_address: 10.77.0.11}
+      bus: {ipv4_address: 10.77.1.11}
+  node-b1:
+    <<: *node
+    environment:
+      VALKEY_EXTRA_FLAGS: >-
+        --availability-zone az-b --cluster-announce-ip 10.77.1.12
+        --cluster-announce-client-ipv4 10.77.0.12
+    labels: {az: az-b, node: b1, addr: "10.77.0.12:6379", bus_ip: 10.77.1.12}
+    networks:
+      clients: {ipv4_address: 10.77.0.12}
+      bus: {ipv4_address: 10.77.1.12}
+  node-c1:
+    <<: *node
+    environment:
+      VALKEY_EXTRA_FLAGS: >-
+        --availability-zone az-c --cluster-announce-ip 10.77.1.13
+        --cluster-announce-client-ipv4 10.77.0.13
+    labels: {az: az-c, node: c1, addr: "10.77.0.13:6379", bus_ip: 10.77.1.13}
+    networks:
+      clients: {ipv4_address: 10.77.0.13}
+      bus: {ipv4_address: 10.77.1.13}
+  node-a2:
+    <<: *node
+    environment:
+      VALKEY_EXTRA_FLAGS: >-
+        --availability-zone az-a --cluster-announce-ip 10.77.1.21
+        --cluster-announce-client-ipv4 10.77.0.21
+    labels: {az: az-a, node: a2, addr: "10.77.0.21:6379", bus_ip: 10.77.1.21}
+    networks:
+      clients: {ipv4_address: 10.77.0.21}
+      bus: {ipv4_address: 10.77.1.21}
+  node-b2:
+    <<: *node
+    environment:
+      VALKEY_EXTRA_FLAGS: >-
+        --availability-zone az-b --cluster-announce-ip 10.77.1.22
+        --cluster-announce-client-ipv4 10.77.0.22
+    labels: {az: az-b, node: b2, addr: "10.77.0.22:6379", bus_ip: 10.77.1.22}
+    networks:
+      clients: {ipv4_address: 10.77.0.22}
+      bus: {ipv4_address: 10.77.1.22}
+  node-c2:
+    <<: *node
+    environment:
+      VALKEY_EXTRA_FLAGS: >-
+        --availability-zone az-c --cluster-announce-ip 10.77.1.23
+        --cluster-announce-client-ipv4 10.77.0.23
+    labels: {az: az-c, node: c2, addr: "10.77.0.23:6379", bus_ip: 10.77.1.23}
+    networks:
+      clients: {ipv4_address: 10.77.0.23}
+      bus: {ipv4_address: 10.77.1.23}
+
+  postgres:
+    image: public.ecr.aws/docker/library/postgres:17.6-alpine@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rcluster
+      POSTGRES_PASSWORD: rcluster  # local demo only; no published port
+      POSTGRES_DB: rcluster
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rcluster -d rcluster"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+    networks: {clients: {ipv4_address: 10.77.0.5}}
+
+  # Metrics for every node (multi-target: Prometheus asks /scrape?target=<node>).
+  exporter:
+    image: ghcr.io/oliver006/redis_exporter:v1.99.0@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad
+    restart: unless-stopped
+    # No default node: each scrape names its target. A dead node's address drops packets
+    # (it does not refuse), so the default 15 s connection timeout would outlast the 1 s
+    # scrape and redis_up would never read 0: give up after 500 ms instead.
+    command: ["--redis.addr=", "--connection-timeout=500ms"]
+    networks: {clients: {ipv4_address: 10.77.0.6}}
+
+  # `make demo`: the storm (load on the cluster while a visitor breaks it, then a
+  # scoreboard; src/rcluster/storm.py), its API on 127.0.0.1:8081.
+  storm:
+    profiles: [demo]
+    build: .
+    image: rcluster-storm:local
+    restart: unless-stopped
+    environment:
+      RCLUSTER_PROMETHEUS: http://prometheus:9090  # read back at the end of a run
+      RCLUSTER_RECORDINGS: /data/recordings
+      RCLUSTER_FAULTS: http://faults:8091
+    volumes:
+      - recordings:/data/recordings
+    networks:
+      clients: {ipv4_address: 10.77.0.7}
+      faults: {}
+    ports: ["127.0.0.1:8081:8081"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  # The only container with the Docker socket, and it can do three things to the nodes:
+  # kill one, cut one off the bus, take an AZ down (rcluster.faults). No published port;
+  # its network is shared with the storm alone and has no way out. Not root: the socket's
+  # group only (`make demo` passes it).
+  faults:
+    profiles: [demo]
+    image: rcluster-storm:local
+    command: ["/app/.venv/bin/python", "-m", "rcluster.faults"]
+    restart: unless-stopped
+    user: "10001"
+    group_add: ["${DOCKER_GID:-65534}"]  # without it: nogroup, and no socket access
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      FAULTS_PROJECT: rcluster
+      FAULTS_RESTORE_AFTER: "60"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [faults]
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/nodes', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      storm: {condition: service_started}
+
+  # `make demo`: Prometheus and Grafana, config shared with payments-kafka in
+  # platform/observability. Other host ports than payments' (9090, 3000): both can run.
+  prometheus:
+    profiles: [demo]
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=2d
+      - --web.enable-lifecycle
+    volumes:
+      # the shared config, with only this demo's scrape jobs and rules
+      - ../../platform/observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../../platform/observability/prometheus/scrape/redis.yml:/etc/prometheus/scrape/redis.yml:ro
+      - ../../platform/observability/prometheus/rules/redis.yml:/etc/prometheus/rules/redis.yml:ro
+    ports: ["127.0.0.1:9091:9090"]
+    networks: [clients]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/ready"]
+      interval: 5s
+      retries: 20
+
+  grafana:
+    profiles: [demo]
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"   # local demo: read-only dashboards without a login
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}  # local only, 127.0.0.1
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/redis-cluster.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      # Its database in memory: everything in it is provisioned from files, and on disk its
+      # first-start migrations were the slowest step of `make demo`.
+      GF_PATHS_DATA: /run/grafana
+    tmpfs: ["/run/grafana:uid=472,gid=0,mode=0770"]
+    volumes:
+      - ../../platform/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../../platform/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3001:3000"]
+    networks: [clients]
+    healthcheck:  # `make demo` waits for it (about 7 s from a fresh start)
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 3s
+      retries: 40
+    depends_on:
+      prometheus: {condition: service_healthy}
+
+networks:
+  clients:
+    ipam:
+      config:
+        - subnet: 10.77.0.0/24
+  bus:
+    internal: true  # node to node only
+    ipam:
+      config:
+        - subnet: 10.77.1.0/24
+  faults:
+    internal: true  # the storm and the faults service only; nothing leaves it
+
+volumes:
+  recordings:

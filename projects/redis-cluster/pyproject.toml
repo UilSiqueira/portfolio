@@ -1,0 +1,40 @@
+[project]
+name = "rcluster"
+version = "0.1.0"
+description = "Redis Cluster on Valkey: 3 primaries and 3 replicas across logical AZs, failover, cache, rate limiter and leaderboard"
+readme = "README.md"
+authors = [{ name = "Uild Siqueira" }]
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "httpx==0.29.0",
+    "prometheus-client==0.26.0",
+    "psycopg-pool==3.3.4",
+    "psycopg[binary]==3.3.10",
+    "redis==8.2.0",
+    "starlette==1.10.0",
+    "uvicorn==0.56.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "cluster: needs the compose cluster (`make up`)",
+    "chaos: kills, cuts off or re-forms nodes of the compose cluster (slow)",
+]
