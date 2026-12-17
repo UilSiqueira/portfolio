@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Uild Siqueira · Portfólio</title>
+  <meta name="description" content="Software engineering portfolio: distributed systems (Kafka, Redis Cluster) and applied AI (RAG over Brazil's consumer law), with explained replays of real runs.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/site.css">
+  <script src="/theme.js"></script>
+  <script type="module" src="/site.js"></script>
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <div class="top">
+        <p class="name" data-i18n="name">Uild Siqueira</p>
+        <span class="actions">
+          <button id="theme" type="button">Tema escuro</button>
+          <button id="lang" type="button">English</button>
+        </span>
+      </div>
+      <h1 data-i18n="role">Engenharia de software: sistemas distribuídos e IA aplicada</h1>
+      <p class="pitch" data-i18n="pitch"></p>
+      <p class="muted" data-i18n="howToSee"></p>
+      <nav class="filter" aria-label="track">
+        <span class="muted" data-i18n="show">Mostrar</span>
+        <a href="/" data-track="all" data-i18n="all">Tudo</a>
+        <a href="/ai" data-track="ai"></a>
+        <a href="/systems" data-track="systems"></a>
+      </nav>
+    </header>
+
+    <div id="tracks"></div>
+
+    <section class="practices" aria-labelledby="practices-title">
+      <h2 id="practices-title" data-i18n="practicesTitle">Como eu trabalho</h2>
+      <div id="practices" class="practice-grid"></div>
+    </section>
+
+    <section class="replay-note" aria-labelledby="replay-title">
+      <h2 id="replay-title" data-i18n="replayTitle">Por que replay</h2>
+      <p data-i18n="replayText"></p>
+    </section>
+
+    <footer>
+      <p id="contact"></p>
+      <p class="muted"><a id="source" href="#" data-i18n="source">Código desta página</a> · <span data-i18n="builtWith"></span></p>
+    </footer>
+  </main>
+</body>
+</html>
