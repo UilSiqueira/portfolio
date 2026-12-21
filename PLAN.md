@@ -1720,6 +1720,8 @@ Slice 8 as built:
 
 ## 6. Phase 4 (optional, decide at the end): Elasticsearch
 
+**Dropped 2026-12-21:** it adds little next to the items in "Next" (section 7).
+
 An idea building on the design in `course/elasticsearch/notes`: catalog search
 where Postgres is the source of truth and ES is fed by events from the **phase 2 outbox**
 (Kafka → indexer → ES). Shows integration between the projects.
@@ -1744,6 +1746,28 @@ with the load demos stopped (one demo at a time).
 | 7 | ~~On-demand machine (waker, Caddy, auto-shutdown)~~ dropped 2026-12-14 (ADR-0015). Instead: explained replays for Kafka and Redis (**done 2026-12-14**), and the landing page with the replays on S3 + CloudFront (**online since 2026-12-14**, ADR-0016: `site/`, `infra/site`, CI job `deploy-site`; light and dark themes) | 6, 8 |
 | 8 | Redis Cluster + "Traffic storm" + AZ buttons | 5 |
 | 9 | Decide on Elasticsearch | 8 |
+
+### Next (decided 2026-12-21)
+
+The portfolio is public (2026-12-17). In this order:
+
+1. **Quick fixes.**
+   - [ ] Kafka: after a broker loss the orchestrator sometimes never rejoins its group (the
+         group ends DEAD with 0 members, every saga stuck at the first step; about 1 run
+         in 50 of `tests/test_zones.py`). Find the cause and fix it, with a test.
+   - [ ] Check that the chat's sign-in email reaches a non-Gmail inbox (Outlook, a company
+         address); if it lands in spam, decide on an own domain and SES.
+2. **Operations agent, slices 3 and 4** (section 3c): the model in the loop, the Lambda and
+   the page (persona picker and free chat, the side panel of tool calls and decisions),
+   then the model bake-off on the 47 scenarios with completion, wrong actions, p95 and
+   US$ per task published. Paid model runs need the author's approval each time.
+3. **Kubernetes for `payments-kafka`** (section 10): Helm chart, a local kind/k3d cluster,
+   Argo CD; run and recorded locally, no AWS cost.
+4. **Optional, later:** Postgres failover with the outbox (section 10); agent slices 5
+   (reconciliation) and 6 (the saga adapter).
+
+Alongside: a review of the Python code with the author (good practices, DDD) and
+interview preparation.
 
 ## 8. Skills, agents and external tools
 
