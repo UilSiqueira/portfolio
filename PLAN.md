@@ -1752,9 +1752,16 @@ with the load demos stopped (one demo at a time).
 The portfolio is public (2026-12-17). In this order:
 
 1. **Quick fixes.**
-   - [ ] Kafka: after a broker loss the orchestrator sometimes never rejoins its group (the
+   - [x] Kafka: after a broker loss the orchestrator sometimes never rejoins its group (the
          group ends DEAD with 0 members, every saga stuck at the first step; about 1 run
          in 50 of `tests/test_zones.py`). Find the cause and fix it, with a test.
+         **Done 2026-12-21.** Cause: the group's coordinator (az-b) dies while the consumer
+         is joining; librdkafka 2.16.0 (the latest stable) then, in 1 of 36 tries in that
+         window, never asks the new coordinator. Fix: a watchdog in the runtime replaces
+         the consumers of a group that owns no partition for 30 s, plus the
+         `ConsumerGroupStalled` alert (messages waiting, no owner, 2 minutes). Tests: unit
+         (`test_watchdog.py`) and over Kafka with a consumer that never joins (it fails
+         without the watchdog). Two consumers per group (Kubernetes slice) add redundancy.
    - [ ] Check that the chat's sign-in email reaches a non-Gmail inbox (Outlook, a company
          address); if it lands in spam, decide on an own domain and SES.
 2. **Operations agent, slices 3 and 4** (section 3c): the model in the loop, the Lambda and

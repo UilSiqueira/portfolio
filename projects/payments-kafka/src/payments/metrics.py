@@ -43,6 +43,9 @@ COMMITS_LOST = Counter("payments_commits_lost", "Offsets not committed because a
                        "moved the partition; the new owner gets the message again",
                        ["consumer"])  # fmt: skip
 RESTARTS = Counter("payments_worker_restarts", "Threads restarted by the supervisor", ["slot"])
+RECREATED = Counter("payments_consumers_recreated", "Consumer groups that owned no partition "
+                    "for too long, so the watchdog replaced their consumers",
+                    ["consumer", "level"])  # fmt: skip
 PROVIDER_CALLS = Counter("payments_provider_calls", "Calls to providers, by result: ok, "
                          "refused, outage, open (not made: circuit open), error",
                          ["provider", "result"])  # fmt: skip

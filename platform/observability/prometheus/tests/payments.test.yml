@@ -74,6 +74,31 @@ tests:
               summary: 2 orders were charged and wait for an operator.
               action: Fix the refusal (e.g. the invoice data), then POST /orders/{id}/retry. Never refund to "fix" it.
 
+  - name: a group with messages waiting and no consumer alerts; an owned one or a replay group does not
+    interval: 30s
+    input_series:
+      - series: 'payments_kafka_consumer_lag{group="orchestrator",topic="saga.replies",partition="0"}'
+        values: "5 5 5 5 5 5 5 5"
+      - series: 'payments_kafka_consumer_lag{group="orchestrator",topic="saga.replies",partition="1"}'
+        values: "0 0 0 0 0 0 0 0"
+      - series: 'payments_kafka_consumer_lag{group="payment",topic="saga.payment.commands",partition="0"}'
+        values: "9 9 9 9 9 9 9 9"
+      - series: 'payments_kafka_partition_owner{group="payment",topic="saga.payment.commands",partition="0",owner="payment.0.ab12"}'
+        values: "1 1 1 1 1 1 1 1"
+      - series: 'payments_kafka_consumer_lag{group="saga.stock.commands.dlq.replay",topic="saga.stock.commands.dlq",partition="0"}'
+        values: "3 3 3 3 3 3 3 3"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ConsumerGroupStalled
+        exp_alerts: []  # 1 minute only: the watchdog may still fix it
+      - eval_time: 3m
+        alertname: ConsumerGroupStalled
+        exp_alerts:
+          - exp_labels: {severity: critical, group: orchestrator}
+            exp_annotations:
+              summary: 1 partitions of group orchestrator have messages waiting and no consumer.
+              action: The watchdog replaces a consumer that owns no partition after 30s; if this persists, check the runtime's log and payments_consumers_recreated_total, then restart the app.
+
   - name: p99 time to charge is recorded from the histogram
     interval: 1m
     input_series:

@@ -12,6 +12,7 @@ import pytest
 from confluent_kafka.admin import AdminClient, ConfigResource, ResourceType
 
 from payments import relay, store, topics
+from payments import runtime as runtime_module
 from payments.local import ScriptedService
 from payments.runtime import Runtime, handlers, scripted_services
 from payments.saga import Status
@@ -85,6 +86,45 @@ def test_orders_complete_over_kafka(kafka_bootstrap, postgres_url, prefix, conn)
     assert available(conn) == 40
     for fake in rt.services.values():
         assert len(fake.calls) == len(set(fake.calls)) == 10 * (2 if fake.name != "notice" else 1)
+
+
+class NeverJoins:
+    """Wraps a real consumer but never subscribes it: it polls, owns no partition and
+    reports no error, like a consumer whose join was lost with the group's coordinator."""
+
+    def __init__(self, kafka) -> None:
+        self.kafka = kafka
+
+    def subscribe(self, *_args, **_kwargs) -> None:
+        pass
+
+    def __getattr__(self, name):
+        return getattr(self.kafka, name)
+
+
+def test_a_consumer_that_never_joins_its_group_is_replaced(
+    kafka_bootstrap, postgres_url, prefix, conn, monkeypatch
+):
+    """The orchestrator's first consumer never joins: the sagas would wait at their first
+    step for good. The watchdog sees a group without partitions, replaces the consumer, and
+    the new one finishes every order."""
+    real_make_worker, stuck = runtime_module.make_worker, []
+
+    def make_worker(name, *args, **kwargs):
+        made = real_make_worker(name, *args, **kwargs)
+        if name == "orchestrator" and made.level == 0 and not stuck:
+            stuck.append(made.client_id)
+            made.kafka = NeverJoins(made.kafka)
+        return made
+
+    monkeypatch.setattr(runtime_module, "make_worker", make_worker)
+    with runtime(kafka_bootstrap, postgres_url, prefix, stall_after=3) as rt:
+        ids = [store.create_order(conn, f"idem-stall-{n}", order(n)).order_id for n in range(5)]
+        assert set(wait_for(conn, ids).values()) == {Status.COMPLETED}
+    replaced = [e for e in rt.events if e["kind"] == "recreated"]
+    assert stuck and replaced[0]["group"] == "orchestrator" and replaced[0]["level"] == 0
+    assert replaced[0]["consumers"] == stuck
+    assert {(e["group"], e["level"]) for e in replaced} == {("orchestrator", 0)}  # no other
 
 
 def test_a_transient_error_is_retried_then_succeeds(kafka_bootstrap, postgres_url, prefix, conn):

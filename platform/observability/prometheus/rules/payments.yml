@@ -67,6 +67,18 @@ groups:
           summary: "Group {{ $labels.group }} is {{ $value }} messages behind."
           action: Add consumers (up to the partition count) or look for a paused or crashing worker.
 
+      - alert: ConsumerGroupStalled
+        expr: >-
+          count by (group) (
+            payments_kafka_consumer_lag{group!~".*\\.replay"} > 0
+            unless on (group, topic, partition) payments_kafka_partition_owner
+          ) > 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} partitions of group {{ $labels.group }} have messages waiting and no consumer."
+          action: The watchdog replaces a consumer that owns no partition after 30s; if this persists, check the runtime's log and payments_consumers_recreated_total, then restart the app.
+
       - alert: OutboxStuck
         expr: max(payments_outbox_oldest_seconds) > 30
         for: 1m

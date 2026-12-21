@@ -1,4 +1,7 @@
-"""The worker's offset commit around a rebalance (no Kafka needed)."""
+"""The worker's offset commit around a rebalance, and its exit when the watchdog replaces it
+(no Kafka needed)."""
+
+import threading
 
 import pytest
 from confluent_kafka import KafkaError, KafkaException
@@ -39,3 +42,35 @@ def test_a_commit_refused_by_a_rebalance_is_not_a_crash(code):
 def test_any_other_commit_failure_still_stops_the_worker():
     with pytest.raises(KafkaException):
         worker(KafkaError._TRANSPORT)._commit(message=None)
+
+
+class Idle:
+    """A consumer that never gets a partition, like one whose join was lost."""
+
+    def __init__(self, worker_box: list) -> None:
+        self.calls: list[str] = []
+        self.box = worker_box
+
+    def subscribe(self, _topics, **_callbacks) -> None:
+        self.calls.append("subscribe")
+
+    def poll(self, _timeout):
+        self.calls.append("poll")
+        if self.calls.count("poll") == 3:
+            self.box[0].recreate = True  # what the runtime's watchdog does
+        return None
+
+    def unsubscribe(self) -> None:
+        self.calls.append("unsubscribe")
+
+    def close(self) -> None:
+        self.calls.append("close")
+
+
+def test_a_worker_marked_for_recreation_leaves_and_closes_its_consumer():
+    box: list[Worker] = []
+    idle = Idle(box)
+    box.append(Worker("t-idle", "saga.replies", handler=lambda conn, payload: None,
+                      conn=None, kafka=idle, producer=None))  # fmt: skip
+    box[0].run(threading.Event(), poll=0)  # returns: the supervisor starts a new worker
+    assert idle.calls == ["subscribe", "poll", "poll", "poll", "unsubscribe", "close"]

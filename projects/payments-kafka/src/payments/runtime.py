@@ -50,6 +50,9 @@ STRIPE_KEY = os.environ.get("PAYMENTS_STRIPE_KEY", "sk_test_sim")  # the simulat
 NFE_URL = os.environ.get("PAYMENTS_NFE_URL", SIMS)
 FRETE_URL = os.environ.get("PAYMENTS_FRETE_URL", SIMS)
 RESTART_DELAY = 1.0  # seconds between restarts of the same worker
+STALL_AFTER = float(os.environ.get("PAYMENTS_STALL_AFTER", "30"))  # seconds a group may own
+# no partition before the watchdog replaces its consumers (a joining group takes about 10 s
+# when a broker is down)
 POOL_SIZE = int(os.environ.get("PAYMENTS_POOL_SIZE", "1"))  # consumers per service at start
 KAFKA_SCRAPE = float(os.environ.get("PAYMENTS_KAFKA_SCRAPE", "5"))  # seconds; 2 in the demo
 POOL_MAX = 8  # the demo's limit; past the partition count (6) the extra ones sit idle
@@ -152,6 +155,7 @@ class Runtime:
     replication: int = topics.REPLICATION
     wrap: Callable[[str, Handler], Handler] = lambda name, handler: handler  # tests inject faults
     restart_delay: float = RESTART_DELAY
+    stall_after: float = STALL_AFTER
     observe_kafka: bool = False  # read Kafka's state for /metrics (lag, ISR, DLQ)
     pool_size: int = POOL_SIZE  # consumers per service on its main topic
     slots: list[Slot] = field(default_factory=list)
@@ -160,6 +164,7 @@ class Runtime:
     events: deque = field(default_factory=lambda: deque(maxlen=1000))  # for the timeline
     _lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
     _serial: itertools.count = field(default_factory=lambda: itertools.count(2), repr=False)
+    _idle_since: dict[tuple[str, int], float] = field(default_factory=dict, repr=False)
 
     @property
     def workers(self) -> list[Worker]:
@@ -341,8 +346,9 @@ class Runtime:
 
     def _supervise(self) -> None:
         """Restart any worker or relay whose thread ended while the runtime is running: a
-        crash, a lost database connection, a consumer killed mid-step. The new consumer
-        joins the same group and resumes from the last committed offset."""
+        crash, a lost database connection, a consumer killed mid-step, or one the watchdog
+        replaced (`_watch_assignments`). The new consumer joins the same group and resumes
+        from the last committed offset."""
         while not self.stop.wait(0.2):
             with self._lock:
                 slots = list(self.slots)
@@ -355,6 +361,46 @@ class Runtime:
                 metrics.RESTARTS.labels(slot.name).inc()
                 log.warning("%s stopped; restarting it (restart %d)", slot.name, slot.restarts)
                 self._launch(slot)
+            self._watch_assignments()
+
+    def _watch_assignments(self, now: float | None = None) -> None:
+        """Replace the consumers of a group that has owned no partition for `stall_after`.
+
+        A topic always has partitions, so a group with a live consumer owns some within
+        seconds of joining, even when no message arrives. A group can stay empty, though,
+        when the broker coordinating it dies while a consumer is joining: librdkafka 2.16
+        then, rarely (1 in 36 tries in that window), never asks the new coordinator. The
+        consumer keeps polling without an error and its messages wait in the topic. The
+        watchdog sets `recreate`: the worker leaves its loop and closes, the supervisor
+        starts a new one, which joins the group and resumes from the last committed offset.
+        """
+        now = time.monotonic() if now is None else now
+        groups: dict[tuple[str, int], list[Worker]] = {}
+        with self._lock:
+            for slot in self.slots:
+                worker = self.current.get(slot.name)
+                if (not slot.group or worker is None or worker.recreate or slot.stop.is_set()
+                        or slot.thread is None or not slot.thread.is_alive()):  # fmt: skip
+                    continue
+                groups.setdefault((slot.group, slot.level), []).append(worker)
+        for key in set(self._idle_since) - set(groups):
+            del self._idle_since[key]  # a group between restarts: time it again
+        for key, workers in groups.items():
+            if any(worker.assigned for worker in workers):
+                self._idle_since.pop(key, None)
+                continue
+            since = self._idle_since.setdefault(key, now)
+            if now - since < self.stall_after:
+                continue
+            del self._idle_since[key]
+            for worker in workers:
+                worker.recreate = True
+            group, level = key
+            metrics.RECREATED.labels(group, str(level)).inc()
+            log.warning("%s (level %d) owned no partition for %.0f s; replacing %d consumer(s)",
+                        group, level, now - since, len(workers))  # fmt: skip
+            self._event("recreated", group=group, level=level,
+                        consumers=[worker.client_id for worker in workers])  # fmt: skip
 
 
 def main() -> None:

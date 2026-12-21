@@ -113,6 +113,7 @@ class Worker:
     client_id: str = ""  # how the brokers and the dashboard name this consumer
     assigned: set[int] = field(default_factory=set)  # partitions it owns now
     kill_pending: bool = False
+    recreate: bool = False  # set by the runtime's watchdog: leave, close, let it start anew
     on_rebalance: Callable[["Worker", str, list[int]], None] | None = None
 
     @property
@@ -139,7 +140,7 @@ class Worker:
         self.kafka.subscribe([self.source], on_assign=changed("assigned"),
                              on_revoke=changed("revoked"), on_lost=changed("revoked"))  # fmt: skip
         try:
-            while not stop.is_set():
+            while not stop.is_set() and not self.recreate:
                 self._pause_or_resume()
                 message = self.kafka.poll(poll)
                 if message is None:

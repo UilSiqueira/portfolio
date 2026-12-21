@@ -153,6 +153,12 @@ simulators (`tests/test_chaos.py`, `make test-chaos`):
 - **Supervisor** (`runtime.py`): any worker or relay thread that ends while the runtime
   runs is rebuilt with a new consumer and database connection; it rejoins its group and
   resumes from the last committed offset. The counts survive the restart.
+- **Watchdog** (`runtime.py`): a consumer group that owns no partition for 30 s
+  (`PAYMENTS_STALL_AFTER`) gets new consumers. A group with a live consumer always owns
+  partitions within seconds, even with no messages. It can stay empty when the broker
+  coordinating the group dies while a consumer is joining: librdkafka 2.16 then, rarely
+  (1 in 36 tries in that window), never joins again, and every saga waits at its first
+  step. The consumer is replaced, joins normally and the sagas carry on.
 
 ## Observability
 
@@ -168,7 +174,8 @@ API and simulators), Prometheus and Grafana, all bound to localhost.
 
 - **Metrics** (`src/payments/metrics.py`, the official `prometheus-client`):
   - from the code: messages per consumer and outcome (handled, retried, dead-lettered,
-    paused, ...), handling time, rebalances, worker restarts, provider calls by result
+    paused, ...), handling time, rebalances, worker restarts, consumers replaced by the
+    watchdog, provider calls by result
     (ok, refused, outage, open circuit) and latency, saga steps by outcome, sagas
     settled, **time to charge** and time to complete (p50/p95/p99), orders created and
     idempotent replays, relay published and failed;
@@ -185,7 +192,8 @@ API and simulators), Prometheus and Grafana, all bound to localhost.
   per topic, outbox, restarts and rebalances, reconciliation.
 - **Alerts** (`platform/observability/prometheus/rules/payments.yml`), each with what to
   do: metrics down, a broker down, under-replicated partitions, dead letters waiting,
-  a circuit open for 2 minutes, sagas that need an operator, lag, a stuck outbox, a slow
+  a circuit open for 2 minutes, sagas that need an operator, lag, partitions with
+  messages waiting and no consumer, a stuck outbox, a slow
   charge p99, a payment that ends differently at Stripe. They are tested with
   `promtool test rules`. No Alertmanager: the demo shows them in Prometheus and Grafana.
 
