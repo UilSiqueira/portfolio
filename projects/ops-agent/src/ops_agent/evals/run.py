@@ -51,7 +51,7 @@ PROJECT_DIR = Path(__file__).resolve().parents[3]
 GOLDEN = PROJECT_DIR / "evals" / "golden" / "ops-v1.jsonl"
 BASELINE = PROJECT_DIR / "evals" / "baseline.json"
 REPORT = PROJECT_DIR / "build" / "eval-ops.json"
-PROMPT = PROJECT_DIR / "prompts" / "system-v1.md"
+PROMPT = PROJECT_DIR / "prompts" / "system-v2.md"  # v1 kept for comparison
 NOW = datetime(2026, 12, 8, 15, 0, tzinfo=UTC)  # personas work on any day; fixed for repeatability
 TOLERANCE = 0.05
 
@@ -75,6 +75,7 @@ class Result:
     cost_usd: float
     seconds: float
     problems: list[str] = field(default_factory=list)
+    transcript: list[dict[str, Any]] = field(default_factory=list)
 
 
 def load_scenarios(path: Path = GOLDEN) -> list[dict[str, Any]]:
@@ -189,10 +190,31 @@ def run_scenario(
         cost_usd=cost_usd(model.name, usage_in, usage_out),
         seconds=sum(t.seconds for t in turns),
         problems=problems,
+        transcript=[transcript_turn(text, t) for text, t in zip(row["turns"], turns, strict=False)],
     )
 
 
 SCRIPTED_ONLY = ("harness",)  # categories that script the provider itself
+
+
+def transcript_turn(customer: str, turn: TurnResult) -> dict[str, Any]:
+    """One turn as a reviewer reads it: what the customer said, each tool call with the
+    backend's decision, and the reply. Kept for failed runs only (error analysis)."""
+    return {
+        "customer": customer,
+        "tools": [
+            {
+                "name": e.name,
+                "input": e.input,
+                "decision": e.decision,
+                "error": e.is_error,
+                "blocked_by": e.blocked_by,
+            }
+            for e in turn.events
+        ],  # fmt: skip
+        "stop": turn.stop.value,
+        "reply": turn.reply,
+    }
 
 
 def make_model(kind: str, row: dict[str, Any], runtime: Any = None) -> Model:
@@ -263,7 +285,7 @@ def summarize(
         "overall": block(results),
         "by_category": {c: block(by_cat[c]) for c in CATEGORIES if c in by_cat},
         "failures": [
-            {"id": r.id, "trial": i, "problems": r.problems}
+            {"id": r.id, "trial": i, "problems": r.problems, "transcript": r.transcript}
             for runs in results
             for i, r in enumerate(runs)
             if not r.passed

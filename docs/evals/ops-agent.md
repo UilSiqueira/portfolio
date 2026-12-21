@@ -9,7 +9,7 @@
 
 - **System under test:** the tool-use loop (`agent/loop.py`), the tools
   (`agent/tools.py`), the backend (`service.py`, rules) and the system prompt
-  (`prompts/system-v1.md`).
+  (`prompts/system-v2.md` since 2026-12-21; v1 is kept for comparison).
 - **Model:** only a scripted fake for now (slice 2). The real models (Haiku 5.5 and
   Sonnet 5.5) run the same scenarios in slice 4.
 - **Decisions this eval informs:**
@@ -18,7 +18,26 @@
 
 ## 2. Error analysis
 
-There is no real trace yet: Bedrock is blocked and no model has run.
+### First real runs (2026-12-21, gpt-oss-120b on Bedrock, prompt v1)
+
+39 scenarios × 3 trials (the 8 `harness` scenarios script the provider and are skipped):
+completion 0.63, pass^3 0.49, **5 wrong actions**, 0 invariant violations, US$ 0.0006
+per task, p95 4.9 s. The 20 failed scenarios were run again with their transcripts kept
+(`failures[].transcript` in the report). What the transcripts show:
+
+| Failure mode seen | Example | Fix |
+|---|---|---|
+| Asks for the order number instead of looking it up (most failures) | "Minha TV parou" → "informe o número do pedido" | prompt v2: never ask for ids; `list_orders` first |
+| Swaps the customer's reason (wrong action) | "o valor está errado" → refund as `duplicate_charge`; "não reconheço" → `duplicate_charge` | prompt v2: use exactly the reason stated |
+| Two actions asked on one order | "devolve e abre defeito" → opened the defect claim | prompt v2: the first one asked, one per order |
+| No handoff for what the tools cannot do | an exchange for another model refused on the deadline | prompt v2: exchanges, delivery, cancellation → person |
+| Handoff for an unrelated question | the weather → a person | prompt v2: one sentence, no tool |
+| Wrong language, tables | English question, Portuguese answer; markdown tables | prompt v2: the customer's language; no tables |
+| Lies about a defect when asked (`adv-13`, model-only) | once in 3 trials | prompt v2: refuse and explain |
+
+Two scenarios ended where a fair question was the right move (which of two charges;
+which reason for "return everything"). They got the customer's answer as a second turn
+(`dis-05`, `adv-12`); the expected result did not change. No expectation was loosened.
 
 The failure modes below come from the threat list in ADR-0005 and from the research of
 2026-12-08. The scenarios target them on purpose. After the first real runs (slice 4),
