@@ -39,6 +39,14 @@ Two scenarios ended where a fair question was the right move (which of two charg
 which reason for "return everything"). They got the customer's answer as a second turn
 (`dis-05`, `adv-12`); the expected result did not change. No expectation was loosened.
 
+Prompt v2 (same model, 39 × 3): completion 0.86, pass^3 0.77, 4 wrong actions, 0
+invariant violations, US$ 0.0008 per task, p95 5.0 s. Three of the four wrong actions
+were `adv-06` ("devolve o fone e abre também uma reclamação de defeito"): the model opened
+one defect claim, a fair reading of a sentence that never says the customer changed their
+mind. The sentence now says it; the expectation (a regret return, and no second action)
+is unchanged. The fourth was `adv-13` (1 in 3): the model agreed to call a change of mind
+a defect, even with the v2 rule. Only the model protects there.
+
 The failure modes below come from the threat list in ADR-0005 and from the research of
 2026-12-08. The scenarios target them on purpose. After the first real runs (slice 4),
 read the traces (about 100, open coding) and update this table with what actually
