@@ -5,8 +5,8 @@ through a backend that enforces the rules. **The agent proposes, the system deci
 Design and decisions: `PLAN.md` section 3c and `docs/adr/0005-operations-agent.md`.
 
 **Status:** slices 1 (domain and rules) and 2 (loop and evals, with a scripted fake model)
-done. No real model and no deploy yet: the model adapter, the Lambda and the page come in
-slice 3.
+done. Slice 3 in progress: the Bedrock adapter is done (below); the first runs with a real
+model, the Lambda and the page come next.
 
 ## What slice 1 has
 
@@ -89,6 +89,22 @@ a defect) is protected only by the model. The backend cannot know the claim is f
 This is limited by design: a defect claim moves no money and goes to inspection. The real
 model's result on it comes in slice 4.
 
+## Slice 3 so far: the model on Bedrock
+
+The Claude models are refused for this account on Bedrock (their quota is 0, PLAN.md
+section 1), and so are the GPT-6 models. Four models answered a first tool call correctly
+on 2026-12-21: gpt-oss-120b, Qwen3 235B, Mistral Large 3 and DeepSeek V3.2. The bake-off
+on the scenarios (slice 4) picks among them.
+
+| Piece | Where | What it does |
+|---|---|---|
+| Bedrock adapter | `agent/bedrock.py` | One adapter for every provider, through the Converse API. It translates the loop's blocks to Converse and back, and nothing else. No `status` on tool results (Converse takes it only for Nova and Claude: the error is in the result's JSON). The models' reasoning stays in the history but is not sent back, as AWS advises for DeepSeek and Kimi; Claude would get it back. Throttling and 5xx are retried by botocore; anything left becomes the loop's provider error, so the customer gets the handoff message. |
+| Prices | `evals/pricing.py` | The four models' prices from AWS's price list for us-east-2. |
+| Runner | `evals/run.py` | `--model <name>` runs the scenarios with a real model; the 8 `harness` scenarios are skipped, since they script the provider's failures. `--only` runs a few, for a cheap first look. |
+
+Tested without AWS: botocore's Stubber checks each request against the Converse schema,
+including a whole return through the loop and a provider failure in the middle of a turn.
+
 ## Legal points waiting for a lawyer
 
 The author has no legal background. The deadline table tests mark 11 rows `for_lawyer`.
@@ -107,8 +123,9 @@ The answers the agent gives are information, not legal advice.
 ## Commands
 
 ```sh
-make test    # 102 tests; DynamoDB is simulated with moto, no AWS access
+make test    # 118 tests; DynamoDB is simulated with moto, no AWS access
 make lint
 make eval    # the 47 scenarios with the scripted fake model, gated against evals/baseline.json
 make check   # lint + test + eval
+make eval-bedrock MODEL=gpt-oss-120b ONLY=ret-01   # a real model (paid; aws login)
 ```

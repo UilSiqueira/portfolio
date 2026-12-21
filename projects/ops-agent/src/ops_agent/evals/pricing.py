@@ -1,14 +1,22 @@
 """US$ per million tokens, for cost per task.
 
-Source: Anthropic API prices for Claude Haiku 5.5 (prompts up to 100K tokens) and Claude
-Sonnet 5.5, checked 2026-12-08. Bedrock prices may differ: check before the bake-off
-(slice 4). The scripted fake model has no price: its runs are priced as Haiku 5.5 on
-estimated token counts, only to exercise the report.
+Sources:
+- Claude Haiku 5.5 (prompts up to 100K tokens) and Sonnet 5.5: Anthropic API prices,
+  checked 2026-12-08 (not available to this account on Bedrock yet).
+- The Bedrock models: AWS's public price list for us-east-2, standard on-demand tier
+  (offers AmazonBedrock and AmazonBedrockFoundationModels), checked 2026-12-21.
+
+The scripted fake model has no price: its runs are priced as Haiku 5.5 on estimated token
+counts, only to exercise the report.
 """
 
 PRICES: dict[str, tuple[float, float]] = {  # model -> (input, output) per MTok
     "claude-haiku-5-5": (0.10, 0.50),
     "claude-sonnet-5-5": (2.00, 10.00),
+    "gpt-oss-120b": (0.15, 0.60),
+    "qwen3-235b": (0.22, 0.88),
+    "mistral-large-3": (0.50, 1.50),
+    "deepseek-v3.2": (0.62, 1.85),
 }
 PRICE_AS = {"fake-scripted": "claude-haiku-5-5"}
 

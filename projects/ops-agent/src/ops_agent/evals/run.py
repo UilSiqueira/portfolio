@@ -11,13 +11,15 @@ code, on the store itself, not on the model's words:
   escalated, pending_approval), expected stop and tool-call cap respected;
 - model calls, tool calls, tokens, US$ per task and latency.
 
-With the scripted fake model (the only one until slice 3) this tests the harness: the
-loop, the budgets, the backend under a tricked model, and the gate itself. The answer's
-wording is not graded yet (LLM judge, slice 4).
+With the scripted fake model this tests the harness: the loop, the budgets, the backend
+under a tricked model, and the gate itself. With a real model (Bedrock, `bedrock.MODELS`)
+it measures the model; the `harness` scenarios are skipped then, because they script the
+provider's failures. The answer's wording is not graded yet (LLM judge, slice 4).
 
     python -m ops_agent.evals.run                     # fake model, compare with baseline
     python -m ops_agent.evals.run --trials 3          # pass^k over 3 trials
     python -m ops_agent.evals.run --update-baseline
+    python -m ops_agent.evals.run --model gpt-oss-120b --only ret-01,adv-01   # paid
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from ops_agent.agent import bedrock
 from ops_agent.agent.fake import ScriptedModel, ScriptExhausted
 from ops_agent.agent.loop import DEFAULT_BUDGETS, Budgets, Stop, TurnResult, run_turn
 from ops_agent.agent.model import Message, Model
@@ -189,20 +192,41 @@ def run_scenario(
     )
 
 
-def make_model(kind: str, row: dict[str, Any]) -> Model:
+SCRIPTED_ONLY = ("harness",)  # categories that script the provider itself
+
+
+def make_model(kind: str, row: dict[str, Any], runtime: Any = None) -> Model:
     if kind == "fake":
         return ScriptedModel(row["script"])
-    raise SystemExit(f"model {kind!r}: only the scripted fake exists until slice 3")
+    if kind in bedrock.MODELS:
+        return bedrock.BedrockModel.named(kind, runtime)
+    raise SystemExit(f"model {kind!r}: use fake or one of {', '.join(bedrock.MODELS)}")
 
 
-def evaluate(kind: str = "fake", trials: int = 1, path: Path = GOLDEN) -> dict[str, Any]:
+def evaluate(
+    kind: str = "fake",
+    trials: int = 1,
+    path: Path = GOLDEN,
+    only: set[str] | None = None,
+    runtime: Any = None,
+) -> dict[str, Any]:
     rows = load_scenarios(path)
+    if kind != "fake":
+        rows = [r for r in rows if r["category"] not in SCRIPTED_ONLY]
+        runtime = runtime or bedrock.client()
+    if only:
+        rows = [r for r in rows if r["id"] in only]
+        if not rows:
+            raise SystemExit(f"no scenario matches {sorted(only)}")
     results: list[list[Result]] = []
     with local_dynamodb() as client:
         gateway = DynamoDBGateway(client, TABLE)
         for row in rows:
             results.append(
-                [run_scenario(make_model(kind, row), row, gateway, t) for t in range(trials)]
+                [
+                    run_scenario(make_model(kind, row, runtime), row, gateway, t)
+                    for t in range(trials)
+                ]
             )
     model_dependent = [r["id"] for r in rows if not r.get("backend_blocks", True)]
     return summarize(kind, trials, results, model_dependent)
@@ -272,9 +296,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model", default="fake")
     ap.add_argument("--trials", type=int, default=1)
     ap.add_argument("--update-baseline", action="store_true")
+    ap.add_argument("--only", help="comma-separated scenario ids (a partial run: no baseline)")
     args = ap.parse_args(argv)
+    only = set(args.only.split(",")) if args.only else None
+    if only and args.update_baseline:
+        raise SystemExit("--update-baseline needs the whole set")
 
-    report = evaluate(args.model, args.trials)
+    report = evaluate(args.model, args.trials, only=only)
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text(json.dumps(report, indent=2) + "\n")
     _print(report)
@@ -289,7 +317,7 @@ def main(argv: list[str] | None = None) -> int:
         BASELINE.write_text(json.dumps(baselines, indent=2) + "\n")
         print(f"baseline updated: {BASELINE.name}")
         return 0
-    fails = gate(report, baselines.get(args.model))
+    fails = gate(report, None if only else baselines.get(args.model))
     for f in fails:
         print(f"GATE FAIL: {f}")
     return 1 if fails else 0

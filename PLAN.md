@@ -1762,8 +1762,9 @@ The portfolio is public (2026-12-17). In this order:
          `ConsumerGroupStalled` alert (messages waiting, no owner, 2 minutes). Tests: unit
          (`test_watchdog.py`) and over Kafka with a consumer that never joins (it fails
          without the watchdog). Two consumers per group (Kubernetes slice) add redundancy.
-   - [ ] Check that the chat's sign-in email reaches a non-Gmail inbox (Outlook, a company
+   - [x] Check that the chat's sign-in email reaches a non-Gmail inbox (Outlook, a company
          address); if it lands in spam, decide on an own domain and SES.
+         **Done 2026-12-21:** it reached a Yahoo inbox. An own domain and SES stay deferred.
 2. **Operations agent, slices 3 and 4** (section 3c): the model in the loop, the Lambda and
    the page (persona picker and free chat, the side panel of tool calls and decisions),
    then the model bake-off on the 47 scenarios with completion, wrong actions, p95 and
