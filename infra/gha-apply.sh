@@ -11,7 +11,7 @@
 #   infra/gha-apply.sh legal-chat      # needs AWS_ACCOUNT_ID and the id-token permission
 set -euo pipefail
 
-IMAGE="public.ecr.aws/hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475"
+IMAGE="ghcr.io/uilsiqueira/mirror/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475"
 REGION="us-east-2"
 stack="${1:?usage: infra/gha-apply.sh <stack>}"
 : "${AWS_ACCOUNT_ID:?set AWS_ACCOUNT_ID (repository secret)}"
@@ -46,8 +46,8 @@ tf() {
     "$IMAGE" "$@"
 }
 
-# ECR Public limits anonymous pulls per IP, and the runners share IPs: on 2026-12-17 it
-# answered "toomanyrequests: Rate exceeded" twice in one hour. Pull first, with retries.
+# Any registry can refuse a pull for a moment (ECR Public did, until the image moved to our
+# GHCR copy, workflow `mirror images`). Pull first, with retries.
 pull_image() {
   local wait
   for wait in 5 15 30 60 0; do

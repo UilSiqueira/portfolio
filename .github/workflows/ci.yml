@@ -128,19 +128,19 @@ jobs:
     name: infra (fmt, validate, tflint, Trivy)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # Terraform from ECR Public and Trivy from GHCR, the same digests as on Docker Hub:
-    # Docker Hub refused anonymous pulls from the runners for hours (2026-12-16), which
-    # blocked every deploy.
+    # Every image from GHCR, the same digests as on Docker Hub: Docker Hub refused anonymous
+    # pulls from the runners for hours (2026-12-16), and ECR Public caps them at 500 GB a
+    # month per source IP ("Data limit exceeded", 2026-12-17 to 12-22). Terraform is our
+    # byte-for-byte copy (workflow `mirror images`).
     env:
-      TERRAFORM_IMAGE: public.ecr.aws/hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475
+      TERRAFORM_IMAGE: ghcr.io/uilsiqueira/mirror/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475
       TFLINT_IMAGE: ghcr.io/terraform-linters/tflint:v0.66.0@sha256:65b9944a9274c4989492c1d79998c2801664bf8a55fddb4bd3a9e6d73a006ddc
       TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      # ECR Public limits anonymous pulls per IP, and the runners share IPs: on
-      # 2026-12-17 it answered "toomanyrequests: Rate exceeded" twice in one hour.
+      # Any registry can refuse a pull for a moment; retry before failing the job.
       - name: Pull the Terraform image (retried)
         run: |
           for wait in 5 15 30 60 0; do

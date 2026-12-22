@@ -8,7 +8,7 @@
 #   infra/tf.sh bootstrap apply      # Claude Code asks before running this
 set -euo pipefail
 
-IMAGE="public.ecr.aws/hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475"
+IMAGE="ghcr.io/uilsiqueira/mirror/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475"
 stack="${1:?usage: infra/tf.sh <stack> <terraform args...>}"
 shift
 root="$(cd "$(dirname "$0")/.." && pwd)"

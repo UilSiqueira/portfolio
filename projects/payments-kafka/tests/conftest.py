@@ -14,7 +14,7 @@ import pytest
 from payments import store
 
 POSTGRES_IMAGE = (  # the same image and digest as compose.yaml
-    "public.ecr.aws/docker/library/postgres:17.6-alpine"
+    "ghcr.io/uilsiqueira/mirror/postgres:17.6-alpine"
     "@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94"
 )
 CATALOG = [  # sku, price in cents, units available

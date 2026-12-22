@@ -98,7 +98,7 @@ services:
       bus: {ipv4_address: 10.77.1.23}
 
   postgres:
-    image: public.ecr.aws/docker/library/postgres:17.6-alpine@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+    image: ghcr.io/uilsiqueira/mirror/postgres:17.6-alpine@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
     restart: unless-stopped
     environment:
       POSTGRES_USER: rcluster
