@@ -44,11 +44,12 @@ jobs:
           while read -r source name; do
             [ -n "$source" ] || continue
             ref="${source%@*}"; digest="${source##*@}"; tag="${ref##*:}"
+            origin="${ref%:*}@$digest"  # skopeo takes a tag or a digest, not both
             target="ghcr.io/$owner/mirror/$name:$tag"
             copied=""
             for wait in 10 30 60 0; do  # the source is the anonymous, capped side
               if skopeo copy --all --preserve-digests --retry-times 3 \
-                  "docker://$source" "docker://$target"; then copied=1; break; fi
+                  "docker://$origin" "docker://$target"; then copied=1; break; fi
               [ "$wait" = 0 ] || { echo "copy failed; again in ${wait}s"; sleep "$wait"; }
             done
             [ -n "$copied" ] || { echo "::error::could not copy $source"; exit 1; }
