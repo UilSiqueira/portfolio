@@ -63,7 +63,7 @@ const STRINGS = {
     welcomeTitle: "Ask in your own words",
     welcomeText: "The answer explains what the law says and shows the passages it used. Start with an example:",
     placeholder: "Write your question about consumer law",
-    sourcesTitle: "Sources in the law",
+    sourcesTitle: "Sources in the law · official text, in Portuguese",
     inside: "See inside an answer →",
     banner: "Preview: search by meaning and source-only answers. The answer written by the model is not switched on yet.",
     bannerModel: "Answers are written by an AI model from the legal texts shown. They explain what the law says, without analyzing your case.",

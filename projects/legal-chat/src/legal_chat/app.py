@@ -37,7 +37,7 @@ import os
 import re
 import time
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from functools import lru_cache
 from html import escape
 from pathlib import Path
@@ -55,6 +55,8 @@ from legal_chat.retrieval.text import analyzer
 from legal_chat.retrieval.vector import VectorRetriever
 from legal_chat.stats import DailyStats, answer_counters
 from legal_chat.stream import as_stream, respond_stream
+from legal_chat.translate import Translated, translate
+from legal_chat.translate import trace as translation_trace
 
 DATA_DIR = Path(
     os.environ.get("LEGAL_CHAT_DATA_DIR") or Path(__file__).resolve().parents[2] / "build"
@@ -190,6 +192,7 @@ class Service:
     def ask(self, question: str, lang: str, allow: Allow | None = None) -> dict:
         """`allow` replaces the daily cap for this question (the access flow's quota)."""
         lookup, screen, search, used = self._search()
+        allow_model = allow or self.allow_model
         response = respond(
             question,
             screen=screen,
@@ -198,11 +201,27 @@ class Service:
             generate=self.generate,
             lang=lang,
             retriever=used,
-            allow_model=allow or self.allow_model,
+            allow_model=allow_model,
             ground=self.ground,
             relevance=lookup.relevance if lookup else None,
         )
+        if self._translates(lang, response):
+            result = self._translate(response.text, allow_model)
+            response = self._translated(response, [result], result.text)
         return self._finish(response, lookup, lang=lang)
+
+    # An English page reads the checked Portuguese answer translated (translate.py).
+    def _translates(self, lang: str, response: Response) -> bool:
+        return lang == "en" and self.generate is not None and response.kind == "generated"
+
+    def _translate(self, text: str, allow_model: Allow) -> Translated:
+        assert self.generate is not None
+        return translate(text, self.generate, allow_model)
+
+    @staticmethod
+    def _translated(response: Response, results: list[Translated], text: str) -> Response:
+        trace = response.trace | {"translation": translation_trace(results)}
+        return replace(response, text=text, trace=trace)
 
     def ask_stream(self, question: str, lang: str, allow: Allow | None = None) -> Iterator[dict]:
         """The answer as events: `{"type": "part", "text"}` for each checked part, then
@@ -211,6 +230,10 @@ class Service:
         generate, stream = self.generate, None
         if generate is not None:  # Bedrock streams; a client without a stream sends it whole
             stream = getattr(generate, "stream", None) or as_stream(generate)
+        allow_model = allow or self.allow_model
+        english = lang == "en" and self.generate is not None
+        sent: list[str] = []  # the checked parts, in Portuguese
+        shown: list[Translated] = []  # what the page got for each
         for event in respond_stream(
             question,
             screen=screen,
@@ -219,14 +242,33 @@ class Service:
             stream=stream,
             lang=lang,
             retriever=used,
-            allow_model=allow or self.allow_model,
+            allow_model=allow_model,
             ground=self.ground,
             relevance=lookup.relevance if lookup else None,
         ):
             if isinstance(event, Response):
+                if english and shown:
+                    event = self._stream_end(event, sent, shown)
                 yield {"type": "end", **self._finish(event, lookup, streamed=True, lang=lang)}
+            elif english:
+                result = self._translate(event, allow_model)
+                sent.append(event)
+                shown.append(result)
+                yield {"type": "part", "text": result.text}
             else:
                 yield {"type": "part", "text": event}
+
+    def _stream_end(self, response: Response, sent: list[str],
+                    shown: list[Translated]) -> Response:  # fmt: skip
+        """The final text as the page showed it: the translated parts, then whatever the
+        answer adds after them (the line saying the rest was left out, already in English).
+        The page replaces the parts with this text, so it must match them."""
+        released = "".join(sent)
+        if not response.text.startswith(released):  # not expected; keep the checked text
+            return response
+        return self._translated(
+            response, shown, "".join(r.text for r in shown) + response.text[len(released) :]
+        )
 
     def _finish(self, response: Response, lookup: object, streamed: bool = False,
                 lang: str = "pt") -> dict:  # fmt: skip

@@ -1097,6 +1097,11 @@ access table stays for the author's panel.
 - [x] `email_sign_in = false` applied by CI (2026-12-22, checked live: no sign-in, a real
       answer, the visitor counter at 1); past the 10th, sources only (`test_app_open.py`)
 - [ ] After 2026-12-29: the access table holds only the panel's items
+- [x] English page (2026-12-22): the answer is still written, checked and evaluated in
+      Portuguese; the page then shows a translation of the checked text, made by the
+      answer model in one more call (`translate.py`). It falls back to the Portuguese if
+      the cap refuses, the call fails, or a citation is lost. Sources stay in the law's
+      words, labeled "official text, in Portuguese"
 - [x] A fuller chat page (2026-12-22): a welcome with examples, the conversation as a
       thread (question and answer bubbles, a typing indicator, sources as cards that open
       the full excerpt), a composer that grows, Enter sends; the panel's sign-in shows
