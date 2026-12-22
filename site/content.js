@@ -105,7 +105,7 @@ export const TEXT = {
     projects: {
       chat: {
         title: "Chat sobre o Código de Defesa do Consumidor",
-        summary: "Perguntas em linguagem comum; um modelo (gpt-oss-120b no Bedrock) escreve a resposta citando os artigos do CDC, e cada afirmação é conferida contra a lei antes de aparecer. Se algo não confere, o chat mostra só os artigos. Busca por significado (Cohere Embed v4), filtro de tema e login por e-mail com cota.",
+        summary: "Perguntas em linguagem comum; um modelo (gpt-oss-120b no Bedrock) escreve a resposta citando os artigos do CDC, e cada afirmação é conferida contra a lei antes de aparecer. Se algo não confere, o chat mostra só os artigos. Busca por significado (Cohere Embed v4), filtro de tema; aberto, com 10 respostas por dia para cada visitante.",
         facts: [
           "Recall@5 de 0,93 no conjunto de avaliação (99 perguntas)",
           "2,1% das respostas julgadas erradas (0,7% nas perguntas comuns); 10 modelos comparados",
@@ -179,7 +179,7 @@ export const TEXT = {
     projects: {
       chat: {
         title: "Chat about Brazil's Consumer Defense Code",
-        summary: "Questions in plain language; a model (gpt-oss-120b on Bedrock) writes the answer citing the articles of the CDC, and each claim is checked against the law before it shows. If something does not check out, the chat shows the articles only. Search by meaning (Cohere Embed v4), a topic gate and email sign-in with a quota.",
+        summary: "Questions in plain language; a model (gpt-oss-120b on Bedrock) writes the answer citing the articles of the CDC, and each claim is checked against the law before it shows. If something does not check out, the chat shows the articles only. Search by meaning (Cohere Embed v4), a topic gate; open, with 10 answers a day per visitor.",
         facts: [
           "Recall@5 of 0.93 on the evaluation set (99 questions)",
           "2.1% of answers judged wrong (0.7% on ordinary questions); 10 models compared",

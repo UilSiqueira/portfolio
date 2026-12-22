@@ -9,7 +9,9 @@ Budgets (per customer message):
 - tool calls: at most 8 (PLAN.md section 3c);
 - write actions (`request_return`, `request_refund`): at most 2;
 - model calls: at most 10;
-- input tokens: a cap, so a loop that keeps re-reading cannot run up the bill.
+- input tokens: a cap, so a loop that keeps re-reading cannot run up the bill;
+- seconds (optional, the web app sets it): no new model call once the turn has run this
+  long, so the turn ends, and its spend is counted, before the Lambda's own timeout.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ class Budgets:
     max_write_actions: int = 2
     max_model_calls: int = 10
     max_input_tokens: int = 60_000
+    max_seconds: float | None = None  # None: no time limit (evals, scripts)
 
 
 DEFAULT_BUDGETS = Budgets()
@@ -39,6 +42,7 @@ class Stop(StrEnum):
     HANDOFF = "handoff"  # the model called handoff_to_human
     STEP_BUDGET = "step_budget"
     TOKEN_BUDGET = "token_budget"
+    TIME_BUDGET = "time_budget"
     MODEL_ERROR = "model_error"
     REFUSAL = "refusal"  # the provider's safety stop
     MAX_TOKENS = "max_tokens"
@@ -107,6 +111,9 @@ def run_turn(
     while True:
         if result.model_calls >= budgets.max_model_calls:
             return finish(Stop.STEP_BUDGET)
+        elapsed = time.perf_counter() - started
+        if budgets.max_seconds is not None and elapsed >= budgets.max_seconds:
+            return finish(Stop.TIME_BUDGET)
         try:
             reply = model.reply(system, messages, TOOL_SPECS)
         except ModelError:

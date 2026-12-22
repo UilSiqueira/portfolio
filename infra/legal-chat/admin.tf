@@ -1,7 +1,8 @@
-# The author's panel (ADR-0023; projects/legal-chat/src/legal_chat/admin.py): who used the
-# chat and the site's requests a day, behind a sign-in by code sent to the author's
-# address only. A Lambda and a role of its own, so the public chat's role never lists the
-# addresses; the same package as the chat. Its URL is read with
+# The author's panel (ADR-0023; projects/legal-chat/src/legal_chat/admin.py): the daily
+# numbers of the site, the chat and the ops agent, and the chat's past sign-ups, behind a
+# sign-in by code sent to the author's address only. A Lambda and a role of its own, so
+# the public chat's role never lists the addresses; the same package as the chat. Its URL
+# is read with
 #   aws lambda get-function-url-config --profile portfolio --region us-east-2 \
 #     --function-name portfolio-legal-chat-admin --query FunctionUrl --output text
 #
@@ -63,6 +64,18 @@ data "aws_iam_policy_document" "admin" {
     }
   }
 
+  # The daily counters (ADR-0023, updated 2026-12-22): the chat's in its counter table
+  # (stats.py), the ops agent's in its table (STATS# and SPEND# items). Reads by key only.
+  # The role's boundary (infra/bootstrap/legal-chat.tf, AdminReadCounters) allows the same;
+  # until it is applied, the panel shows those blocks as not answering.
+  statement {
+    actions = ["dynamodb:GetItem", "dynamodb:BatchGetItem"]
+    resources = compact([
+      var.quota_table ? aws_dynamodb_table.quota[0].arn : "",
+      "arn:aws:dynamodb:${var.region}:${var.account_id}:table/${var.agent_table}",
+    ])
+  }
+
   # CloudFront's request counts (us-east-1). Neither action has resource-level
   # permissions; both read metrics only.
   statement {
@@ -97,6 +110,8 @@ resource "aws_lambda_function" "admin" {
       LEGAL_CHAT_CONTACT                  = data.aws_ssm_parameter.contact.value
       LEGAL_CHAT_GMAIL_PASSWORD_PARAMETER = var.gmail_password_parameter
       LEGAL_CHAT_ADMIN_EMAIL_PARAMETER    = var.admin_email_parameter
+      LEGAL_CHAT_QUOTA_TABLE              = var.quota_table ? aws_dynamodb_table.quota[0].name : ""
+      OPS_AGENT_TABLE                     = var.agent_table
     }
   }
 

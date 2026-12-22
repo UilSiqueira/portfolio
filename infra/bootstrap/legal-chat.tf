@@ -112,6 +112,17 @@ data "aws_iam_policy_document" "legal_chat_boundary" {
     resources = [local.legal_chat.access_table]
   }
 
+  # The panel's daily numbers (ADR-0023, updated 2026-12-22): the chat's counters and the
+  # ops agent's, by key. Only the panel's role has it in its own policy.
+  statement {
+    sid     = "AdminReadCounters"
+    actions = ["dynamodb:GetItem", "dynamodb:BatchGetItem"]
+    resources = [
+      local.legal_chat.quota_table,
+      "arn:aws:dynamodb:${var.region}:${var.account_id}:table/portfolio-ops-agent",
+    ]
+  }
+
   # The panel's site visits: CloudFront's request counts. Neither action has resource-level
   # permissions (Service Authorization Reference); both read metrics only.
   statement {

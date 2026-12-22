@@ -132,3 +132,25 @@ def test_every_tool_forbids_extra_fields():
     assert all(s["input_schema"]["additionalProperties"] is False for s in TOOL_SPECS)
     names = {s["name"] for s in TOOL_SPECS}
     assert "decide_refund" not in names  # approvals belong to a person
+
+
+def test_time_budget_stops_before_the_next_model_call(toolbox, monkeypatch):
+    """A turn that has run past max_seconds makes no new model call (the web app's guard
+    against the Lambda timing out before the turn's spend is counted)."""
+    from types import SimpleNamespace
+
+    from ops_agent.agent import loop
+
+    ticks = iter(range(0, 1000, 20))  # every clock read is 20 s later
+    monkeypatch.setattr(loop, "time", SimpleNamespace(perf_counter=lambda: next(ticks)))
+    budgets = loop.Budgets(max_seconds=30)
+    r = run_turn(ScriptedModel([LO, LO, {"text": "nunca"}]), toolbox(), "system", [], "oi",
+                 budgets)  # fmt: skip
+    assert r.stop is Stop.TIME_BUDGET and r.model_calls == 1 and r.reply == FALLBACK["pt"]
+    assert_valid_history(r.messages)
+
+
+def test_no_time_budget_by_default():
+    from ops_agent.agent.loop import DEFAULT_BUDGETS
+
+    assert DEFAULT_BUDGETS.max_seconds is None  # the evals measure time, they do not cut it

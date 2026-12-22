@@ -1056,7 +1056,8 @@ Bake-off as run (2026-12-21, ADR-0024, `docs/evals/ops-agent.md`):
   pass^3 0.77, US$ 0.0008 per task, p95 5.0 s); DeepSeek V3.2 close on quality but 45.6 s
   p95; Mistral Large 3 the only one with 0 wrong actions, but the fewest tasks done.
 - No invariant violation for any model: the backend held.
-- [ ] Decide `adv-13` (1 wrong action in 3 for gpt-oss): a model-side fix or a documented gap.
+- [x] `adv-13` (1 wrong action in 3 for gpt-oss) stays a documented gap (the author,
+      2026-12-22): a defect claim moves no money and sends the order to inspection.
 - [x] Markdown in the answers (bold): the page renders bold only, as text nodes, never as
       HTML (`web/static/format.js`, 2026-12-22).
 
@@ -1079,17 +1080,27 @@ Slice 3 as built (2026-12-22; open access with limits, ADR-0025; data protection
 - [x] Recordings of real runs (`make record`, 2026-12-22, US$ 0.016; a first take answered
       English messages in Portuguese, so the app now tells the model the page's language)
 - [x] First deploy (2026-12-22): a real return approved end to end, 2.6 s, US$ 0.001
-- [ ] `portfolio-ops-agent` in the kill switch's roles (bootstrap, the author)
+- [x] `portfolio-ops-agent` in the kill switch's roles (bootstrap applied by the author,
+      checked live 2026-12-22)
 - [x] The site links to the page (`config.json` from the agent's state, 2026-12-22)
-- [ ] The author's panel shows the agent's counters next to the chat's
-- [ ] A wall-clock budget per turn in the loop: a Lambda timeout today leaves that turn's
-      spend uncounted
+- [x] The author's panel shows the agent's counters next to the chat's (2026-12-22,
+      ADR-0023 update: per-day numbers of both, no people; the chat now keeps `stats#<day>`)
+  - [ ] Author: apply `infra/bootstrap` (`AdminReadCounters`: read the chat's quota table and
+        the agent's table); until then the panel shows both blocks as not answering
+- [x] A wall-clock budget per turn in the loop (2026-12-22): no new model call after 30 s,
+      and the web app's Bedrock client makes at most 2 attempts of 20 s, so a turn ends,
+      with its spend counted, before the Lambda's 90 s (`time_budget` stop, tested)
 
 The legal chat opens the same way (2026-12-22; ADR-0022, last update): no email sign-in,
 10 questions a day per visitor (an HMAC of the day and the IP), then the daily cap; the
 access table stays for the author's panel.
-- [ ] `email_sign_in = false` applied by CI; a question past the 10th shows the sources only
+- [x] `email_sign_in = false` applied by CI (2026-12-22, checked live: no sign-in, a real
+      answer, the visitor counter at 1); past the 10th, sources only (`test_app_open.py`)
 - [ ] After 2026-12-29: the access table holds only the panel's items
+- [x] A fuller chat page (2026-12-22): a welcome with examples, the conversation as a
+      thread (question and answer bubbles, a typing indicator, sources as cards that open
+      the full excerpt), a composer that grows, Enter sends; the panel's sign-in shows
+      what it is doing at each step
 
 ### Definition of done
 - [ ] Support and dispute scenarios live, always on, with persona and problem picker

@@ -53,6 +53,7 @@ from legal_chat.retrieval.bm25 import BM25Retriever
 from legal_chat.retrieval.semantic import EmbedQuery, Semantic
 from legal_chat.retrieval.text import analyzer
 from legal_chat.retrieval.vector import VectorRetriever
+from legal_chat.stats import DailyStats, answer_counters
 from legal_chat.stream import as_stream, respond_stream
 
 DATA_DIR = Path(
@@ -201,7 +202,7 @@ class Service:
             ground=self.ground,
             relevance=lookup.relevance if lookup else None,
         )
-        return self._finish(response, lookup)
+        return self._finish(response, lookup, lang=lang)
 
     def ask_stream(self, question: str, lang: str, allow: Allow | None = None) -> Iterator[dict]:
         """The answer as events: `{"type": "part", "text"}` for each checked part, then
@@ -223,13 +224,16 @@ class Service:
             relevance=lookup.relevance if lookup else None,
         ):
             if isinstance(event, Response):
-                yield {"type": "end", **self._finish(event, lookup, streamed=True)}
+                yield {"type": "end", **self._finish(event, lookup, streamed=True, lang=lang)}
             else:
                 yield {"type": "part", "text": event}
 
-    def _finish(self, response: Response, lookup: object, streamed: bool = False) -> dict:
+    def _finish(self, response: Response, lookup: object, streamed: bool = False,
+                lang: str = "pt") -> dict:  # fmt: skip
         trace = response.trace | (lookup.trace() if lookup else {"retriever": "bm25"})
         print(json.dumps({"event": "answer", "streamed": streamed, **trace}, ensure_ascii=False))
+        if counters := chat_stats():
+            counters.add(answer_counters(response.kind, response.reason, lang))
         return {
             "kind": response.kind,
             "text": response.text,
@@ -387,6 +391,12 @@ def _session_cookie(token: str, max_age: int) -> str:
 
 
 @lru_cache(maxsize=1)
+def chat_stats() -> DailyStats | None:
+    """The panel's daily counters (stats.py), in the counter table; None without it."""
+    return DailyStats(QUOTA_TABLE) if QUOTA_TABLE else None
+
+
+@lru_cache(maxsize=1)
 def visitor_quota() -> VisitorQuota | None:
     """The open chat's per-visitor quota, or None without the counter table (no model)."""
     if ACCESS_TABLE or not QUOTA_TABLE:
@@ -394,7 +404,14 @@ def visitor_quota() -> VisitorQuota | None:
     from legal_chat.mailer import ssm_parameter
 
     key = ssm_parameter(HASH_KEY_PARAMETER)
-    return VisitorQuota(QUOTA_TABLE, VISITOR_LIMIT, lru_cache(maxsize=1)(lambda: key().encode()))
+    counters = chat_stats()
+
+    def new_visitor() -> None:
+        if counters:
+            counters.add({"visitors": 1})
+
+    hash_key = lru_cache(maxsize=1)(lambda: key().encode())
+    return VisitorQuota(QUOTA_TABLE, VISITOR_LIMIT, hash_key, on_new_visitor=new_visitor)
 
 
 def _allow(event: dict) -> Allow | None:

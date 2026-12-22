@@ -149,3 +149,9 @@ variable "admin_email_parameter" {
   type        = string
   default     = "/portfolio/access/admin-email"
 }
+
+variable "agent_table" {
+  description = "The ops agent's table (infra/ops-agent), whose daily counters the author's panel reads (ADR-0023 update)."
+  type        = string
+  default     = "portfolio-ops-agent"
+}

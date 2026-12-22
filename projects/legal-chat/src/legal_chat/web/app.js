@@ -59,6 +59,11 @@ const ACCESS_EN = {
 const STRINGS = {
   en: {
     title: "Consumer law chat",
+    subtitle: "Questions about Brazil's Consumer Defense Code and related laws; every answer cites the articles.",
+    welcomeTitle: "Ask in your own words",
+    welcomeText: "The answer explains what the law says and shows the passages it used. Start with an example:",
+    placeholder: "Write your question about consumer law",
+    sourcesTitle: "Sources in the law",
     inside: "See inside an answer →",
     banner: "Preview: search by meaning and source-only answers. The answer written by the model is not switched on yet.",
     bannerModel: "Answers are written by an AI model from the legal texts shown. They explain what the law says, without analyzing your case.",
@@ -85,7 +90,9 @@ const STRINGS = {
 let lang = "pt";
 const pt = {};
 document.querySelectorAll("[data-i18n]").forEach((el) => { pt[el.dataset.i18n] = el.textContent; });
-STRINGS.pt = { ...pt, ...ACCESS_PT, wait: "Buscando…", writing: "Escrevendo a resposta…", error: "Algo deu errado. Tente de novo.", other: "English" };
+STRINGS.pt = { ...pt, ...ACCESS_PT, placeholder: document.getElementById("question").placeholder,
+  sourcesTitle: "Fontes na lei", wait: "Buscando na lei…", writing: "Buscando na lei e escrevendo…",
+  error: "Algo deu errado. Tente de novo.", other: "English" };
 
 const $ = (id) => document.getElementById(id);
 
@@ -93,20 +100,37 @@ function setLang(next) {
   lang = next;
   document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = STRINGS[lang][el.dataset.i18n]; });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => { el.placeholder = STRINGS[lang][el.dataset.i18nPlaceholder]; });
+  document.querySelectorAll(".sources-title").forEach((el) => { el.textContent = STRINGS[lang].sourcesTitle; });
   $("lang").textContent = STRINGS[lang].other;
   $("inside").href = lang === "en" ? "/demos/chat?lang=en" : "/demos/chat";
   if (account && account.signed_in) showAccount(account);
 }
 
-function render(data) {
-  $("text").textContent = data.text;
+// Each question and its answer is a turn in the thread (index.html, #turn-template); the
+// thread lives only in the page.
+function newTurn(question, label) {
+  const turn = $("turn-template").content.firstElementChild.cloneNode(true);
+  turn.querySelector(".q").textContent = question;
+  turn.querySelector(".typing-label").textContent = label;
+  turn.querySelector(".sources-title").textContent = STRINGS[lang].sourcesTitle;
+  $("welcome").hidden = true;
+  $("thread").append(turn);
+  turn.scrollIntoView({ block: "start", behavior: "smooth" });
+  return turn;
+}
+
+function render(turn, data) {
+  const in_ = (selector) => turn.querySelector(selector);
+  in_(".typing").hidden = true;
+  in_(".text").textContent = data.text;
   const reason = STRINGS[lang].reasons[data.reason];
-  $("reason").textContent = reason || "";
   // The sign-in reasons only with the sign-in on; the limits' reasons always.
   const signIn = ["no-session", "email-quota", "access-unavailable"].includes(data.reason);
-  $("reason").hidden = !(reason && (accessOn() || !signIn));
-  $("notice").textContent = data.notice;
-  const list = $("sources");
+  in_(".reason").textContent = reason || "";
+  in_(".reason").hidden = !(reason && (accessOn() || !signIn));
+  in_(".notice").textContent = data.notice;
+  const list = in_(".sources");
   list.replaceChildren();
   for (const source of data.sources) {
     const item = document.createElement("li");
@@ -114,21 +138,25 @@ function render(data) {
     link.textContent = source.label;
     if (source.url.startsWith("https://")) { link.href = source.url; link.rel = "noopener noreferrer"; link.target = "_blank"; }
     const excerpt = document.createElement("p");
+    excerpt.className = "excerpt";
     excerpt.textContent = source.excerpt;
+    excerpt.addEventListener("click", () => excerpt.classList.toggle("open"));
     item.append(link, excerpt);
     list.append(item);
   }
-  $("result").hidden = false;
+  in_(".sources-box").hidden = data.sources.length === 0;
 }
 
 async function ask(event) {
   event.preventDefault();
   const question = $("question").value.trim();
-  if (!question) return;
+  if (!question || $("send").disabled) return;
   const send = $("send");
   const searching = document.querySelector("main").dataset.mode === "preview" ? "wait" : "writing";
   send.disabled = true;
-  send.textContent = STRINGS[lang][searching];
+  $("question").value = "";
+  grow();
+  const turn = newTurn(question, STRINGS[lang][searching]);
   try {
     const reply = await fetch("/api/ask/stream", {
       method: "POST",
@@ -137,24 +165,31 @@ async function ask(event) {
     });
     if (!reply.ok) throw new Error(String(reply.status));
     if (!reply.body || !(reply.headers.get("content-type") || "").includes("ndjson")) {
-      render(await reply.json());
+      render(turn, await reply.json());
       return;
     }
-    let started = false;
     const state = await readStream(reply.body, (now) => {
       if (now.end || !now.text) return;
-      if (!started) { render({ text: "", notice: "", sources: [] }); started = true; }
-      $("text").textContent = now.text.trimStart();
+      turn.querySelector(".typing").hidden = true;
+      turn.querySelector(".text").textContent = now.text.trimStart();
     });
     if (state.failed) throw new Error("stream");
-    render(state.end);
+    render(turn, state.end);
     if (accessOn()) refreshAccount();
   } catch {
-    render({ text: STRINGS[lang].error, notice: "", sources: [] });
+    render(turn, { text: STRINGS[lang].error, notice: "", sources: [] });
+    turn.classList.add("failed");
   } finally {
     send.disabled = false;
-    send.textContent = STRINGS[lang].send;
+    $("question").focus();
   }
+}
+
+/** The question box grows with its text, up to a limit (app.css). */
+function grow() {
+  const box = $("question");
+  box.style.height = "auto";
+  box.style.height = `${Math.min(box.scrollHeight, 200)}px`;
 }
 
 // The access flow (ADR-0022): sign-up, code or link, then a session cookie the page never
@@ -273,7 +308,11 @@ function fromLink() {
 $("lang").addEventListener("click", () => setLang(lang === "pt" ? "en" : "pt"));
 if (new URLSearchParams(location.search).get("lang") === "en") setLang("en");
 $("ask").addEventListener("submit", ask);
+$("question").addEventListener("input", grow);
+$("question").addEventListener("keydown", (event) => {  // Enter asks; Shift+Enter is a new line
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); $("ask").requestSubmit(); }
+});
 document.querySelectorAll(".example").forEach((button) => {
-  button.addEventListener("click", () => { $("question").value = button.textContent; $("question").focus(); });
+  button.addEventListener("click", () => { $("question").value = button.textContent; $("ask").requestSubmit(); });
 });
 startAccess();

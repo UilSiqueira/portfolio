@@ -22,7 +22,7 @@ import os
 import re
 import secrets
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from functools import lru_cache
 from html import escape
@@ -46,6 +46,13 @@ WEB_DIR = Path(__file__).parent / "static"
 PROJECT_DIR = Path(__file__).resolve().parents[3]
 MAX_TEXT = 500
 MAX_TURNS = 6  # customer messages in one conversation
+
+# The Lambda times out at 90 s, and a turn cut off there would leave its spend uncounted.
+# No new model call after 30 s; one call is at most 2 attempts of 5 s connect + 20 s read,
+# so a turn ends by about 80 s. gpt-oss-120b's turns take 5 s at p95 (ADR-0024).
+WEB_BUDGETS = replace(DEFAULT_BUDGETS, max_seconds=30)
+MODEL_READ_TIMEOUT = 20
+MODEL_ATTEMPTS = 2
 SECURITY_HEADERS = {
     "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
     "connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; "
@@ -135,7 +142,7 @@ class App:
     model: Model | None  # None: recordings only
     prompt: str
     clock: Clock = system_clock
-    budgets: Budgets = field(default=DEFAULT_BUDGETS)
+    budgets: Budgets = field(default=WEB_BUDGETS)
     contact: str = ""  # the data-protection contact shown in the footer
 
     def _now(self) -> datetime:
@@ -331,7 +338,8 @@ def app() -> App:
     table = os.environ["OPS_AGENT_TABLE"]
     db = boto3.client("dynamodb")
     model_name = os.environ.get("OPS_AGENT_MODEL", "gpt-oss-120b")
-    model = BedrockModel.named(model_name, client()) if model_name else None
+    runtime = client(read_timeout=MODEL_READ_TIMEOUT, max_attempts=MODEL_ATTEMPTS)
+    model = BedrockModel.named(model_name, runtime) if model_name else None
     prompt_path = Path(os.environ.get("OPS_AGENT_PROMPT", PROJECT_DIR / "prompts/system-v2.md"))
     limits = Limits(
         db,

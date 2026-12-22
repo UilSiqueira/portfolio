@@ -56,11 +56,12 @@ STOP_REASONS = {  # Converse -> the loop's stop reasons
 }
 
 
-def client(region: str = REGION) -> Any:
+def client(region: str = REGION, read_timeout: int = 60, max_attempts: int = 3) -> Any:
+    """The defaults suit the evals; the web app passes tighter ones (see web/app.py)."""
     config = Config(
-        retries={"mode": "standard", "max_attempts": 3},
+        retries={"mode": "standard", "max_attempts": max_attempts},
         connect_timeout=5,
-        read_timeout=60,  # one answer of a support agent; the Lambda's own timeout is above
+        read_timeout=read_timeout,
     )
     return boto3.client("bedrock-runtime", region_name=region, config=config)
 

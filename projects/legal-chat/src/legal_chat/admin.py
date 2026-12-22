@@ -7,8 +7,13 @@ email, so the form does not tell who the author is. A session is a cookie for 12
 the table keeps only hashes of the code and the cookie.
 
 Routes: `GET /` (the page), `GET /admin.js`, `GET /admin.css`, `POST /api/start` (email),
-`POST /api/code` (pending id and code), `GET /api/data` (the rows of `make who-tried`
-and the site's requests a day), `POST /api/signout`.
+`POST /api/code` (pending id and code), `GET /api/data` (the site's requests a day, the
+daily numbers of the chat and of the ops agent, and the rows of `make who-tried`, which
+empty since the chat opened on 2026-12-22), `POST /api/signout`.
+
+The numbers are counters only, per UTC day: the chat's in its counter table (stats.py),
+the agent's in its own table (`STATS#<day>` and `SPEND#<day>`, ops_agent/web/limits.py,
+read here through DynamoDB, not by importing that project).
 
 Items, in the access table (access.py), every one with a TTL:
 
@@ -35,6 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from legal_chat.access import Refused, _code, _code_hash, _sha, normalize
+from legal_chat.stats import read_days
 
 SIGNIN_TTL = timedelta(minutes=10)
 SESSION_TTL = timedelta(hours=12)
@@ -54,6 +60,7 @@ SECURITY_HEADERS = {
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/admin.js": ("admin.js", "text/javascript; charset=utf-8"),
+    "/panel.js": ("panel.js", "text/javascript; charset=utf-8"),
     "/admin.css": ("admin.css", "text/css; charset=utf-8"),
 }
 
@@ -205,6 +212,28 @@ def _row(item: dict) -> dict:
     }
 
 
+def agent_days(client: Any, table: str, now: datetime, days: int = VISIT_DAYS) -> list[dict]:
+    """The ops agent's last `days` days, newest first: its counters and the model's spend
+    (US$). Days with nothing are left out."""
+    wanted = [(now - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(days)]
+    keys = [{"PK": {"S": f"{prefix}#{day}"}, "SK": {"S": "DAY"}} for day in wanted
+            for prefix in ("STATS", "SPEND")]  # fmt: skip
+    found: dict[str, dict] = {}
+    for start in range(0, len(keys), 100):  # BatchGetItem takes 100 keys
+        pending: dict[str, Any] = {table: {"Keys": keys[start : start + 100]}}
+        while pending:
+            reply = client.batch_get_item(RequestItems=pending)
+            for item in reply.get("Responses", {}).get(table, []):
+                prefix, _, day = item["PK"]["S"].partition("#")
+                numbers = {k: int(v["N"]) for k, v in item.items()
+                           if "N" in v and k != "expires_at"}  # fmt: skip
+                if prefix == "SPEND":
+                    numbers = {"spend_usd": round(numbers.get("micro_usd", 0) / 1e6, 4)}
+                found.setdefault(day, {}).update(numbers)
+            pending = reply.get("UnprocessedKeys") or {}
+    return [{"day": day, **found[day]} for day in wanted if day in found]
+
+
 def site_visits(cloudwatch: Any, now: datetime, days: int = VISIT_DAYS) -> list[dict]:
     """Requests a UTC day to the site's CloudFront distributions (AWS/CloudFront `Requests`,
     kept in us-east-1), oldest first. Requests, not people: bots count too."""
@@ -235,6 +264,9 @@ GMAIL_PASSWORD_PARAMETER = os.environ.get(
 ADMIN_EMAIL_PARAMETER = os.environ.get(
     "LEGAL_CHAT_ADMIN_EMAIL_PARAMETER", "/portfolio/access/admin-email"
 )
+# The chat's counter table (quota.py, stats.py) and the ops agent's table; empty: not shown.
+QUOTA_TABLE = os.environ.get("LEGAL_CHAT_QUOTA_TABLE", "").strip()
+AGENT_TABLE = os.environ.get("OPS_AGENT_TABLE", "").strip()
 
 
 @lru_cache(maxsize=1)
@@ -249,6 +281,22 @@ def mailer():  # noqa: ANN201 - mailer.GmailSender
     from legal_chat.mailer import GmailSender, ssm_parameter
 
     return GmailSender(SENDER, ssm_parameter(GMAIL_PASSWORD_PARAMETER))
+
+
+@lru_cache(maxsize=1)
+def dynamodb() -> Any:
+    import boto3
+
+    return boto3.client("dynamodb")
+
+
+def _numbers(name: str, read: Callable[[], list[dict]]) -> list[dict] | None:
+    """One block of the panel; a failure leaves that block empty, never the page."""
+    try:
+        return read()
+    except Exception as error:
+        _log("/api/data", **{f"{name}_error": type(error).__name__})
+        return None
 
 
 @lru_cache(maxsize=1)
@@ -355,12 +403,13 @@ def handler(event: dict, context: object = None) -> dict:
             if not store().signed_in(_cookie(event)):
                 return _json(401, {"error": "no-session"})
             now = _now()
-            try:
-                visits = site_visits(cloudwatch(), now)
-            except Exception as error:  # the visitors still show
-                _log(path, visits_error=type(error).__name__)
-                visits = None
+            visits = _numbers("visits", lambda: site_visits(cloudwatch(), now))
+            chat = _numbers("chat", lambda: read_days(dynamodb(), QUOTA_TABLE, now, VISIT_DAYS)
+                            if QUOTA_TABLE else [])  # fmt: skip
+            agent = _numbers("agent", lambda: agent_days(dynamodb(), AGENT_TABLE, now)
+                             if AGENT_TABLE else [])  # fmt: skip
             return _json(200, {"visitors": store().visitors(), "visits": visits,
+                               "chat": chat, "agent": agent,
                                "now": int(now.timestamp())})  # fmt: skip
         if method == "POST" and path.startswith("/api/"):
             return _post(event, path)

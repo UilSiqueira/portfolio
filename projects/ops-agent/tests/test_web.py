@@ -259,3 +259,15 @@ def test_unknown_routes_and_cases(make_app):
     assert call(app, "GET", "/nope")[0] == 404
     assert call(app, "POST", "/api/start", {"scenario": "nope"})[0] == 400
     assert call(app, "POST", "/api/start", {"persona": "nobody"})[0] == 400
+
+
+def test_a_turn_ends_before_the_lambda_times_out():
+    """No new model call after max_seconds; one call is at most MODEL_ATTEMPTS of
+    (connect + read). Both together stay under the Lambda's 90 s, leaving room to count
+    the spend. If infra/ops-agent/main.tf changes its timeout, change these too."""
+    from ops_agent.web import app as web
+
+    lambda_timeout, connect = 90, 5
+    worst = web.WEB_BUDGETS.max_seconds + web.MODEL_ATTEMPTS * (connect + web.MODEL_READ_TIMEOUT)
+    assert worst <= lambda_timeout - 5
+    assert web.App.__dataclass_fields__["budgets"].default is web.WEB_BUDGETS

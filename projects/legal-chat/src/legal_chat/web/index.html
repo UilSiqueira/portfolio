@@ -10,11 +10,19 @@
 </head>
 <body>
   <main data-mode="preview">
-    <header>
-      <h1 data-i18n="title">Chat jurídico do consumidor</h1>
-      <button id="lang" type="button">English</button>
+    <header class="top">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">§</span>
+        <div>
+          <h1 data-i18n="title">Chat jurídico do consumidor</h1>
+          <p class="sub" data-i18n="subtitle">Perguntas sobre o Código de Defesa do Consumidor e leis ligadas a ele; cada resposta cita os artigos.</p>
+        </div>
+      </div>
+      <div class="actions">
+        <a id="inside" class="ghost" href="/demos/chat" data-i18n="inside">Veja por dentro de uma resposta →</a>
+        <button id="lang" type="button">English</button>
+      </div>
     </header>
-    <p><a id="inside" href="/demos/chat" data-i18n="inside">Veja por dentro de uma resposta →</a></p>
     <p class="banner only-preview" data-i18n="banner">Prévia: busca pelo sentido da pergunta e respostas só com as fontes. A resposta escrita pelo modelo ainda não está ligada.</p>
     <p class="banner only-model" data-i18n="bannerModel">As respostas são escritas por um modelo de IA a partir dos trechos da lei mostrados. Elas explicam o que a lei diz, sem analisar o seu caso.</p>
     <section id="access" class="only-access" aria-live="polite">
@@ -44,26 +52,43 @@
       </div>
       <p id="access-message" class="hint"></p>
     </section>
-    <form id="ask">
-      <label for="question" data-i18n="label">Sua pergunta sobre direito do consumidor</label>
-      <textarea id="question" maxlength="1500" rows="3" required></textarea>
+    <section id="thread" aria-live="polite">
+      <div id="welcome" class="welcome">
+        <h2 data-i18n="welcomeTitle">Pergunte com suas palavras</h2>
+        <p data-i18n="welcomeText">A resposta explica o que a lei diz e mostra os trechos usados. Comece por um exemplo:</p>
+        <div class="examples">
+          <button type="button" class="example" data-i18n="ex1">Comprei pela internet e me arrependi. Posso devolver?</button>
+          <button type="button" class="example" data-i18n="ex2">O produto veio com defeito. Qual o prazo para reclamar?</button>
+          <button type="button" class="example" data-i18n="ex3">Meu nome foi negativado sem aviso. Isso é permitido?</button>
+        </div>
+      </div>
+    </section>
+    <template id="turn-template">
+      <article class="turn">
+        <p class="q"></p>
+        <div class="a">
+          <p class="typing"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> <span class="typing-label"></span></p>
+          <p class="text"></p>
+          <p class="reason notice-access" hidden></p>
+          <div class="sources-box" hidden>
+            <h3 class="sources-title"></h3>
+            <ol class="sources"></ol>
+          </div>
+          <p class="notice"></p>
+        </div>
+      </article>
+    </template>
+    <form id="ask" class="composer">
+      <label for="question" class="sr-only" data-i18n="label">Sua pergunta sobre direito do consumidor</label>
+      <div class="box">
+        <textarea id="question" maxlength="1500" rows="1" required data-i18n-placeholder="placeholder" placeholder="Escreva sua pergunta sobre direito do consumidor"></textarea>
+        <button id="send" type="submit" data-i18n="send">Perguntar</button>
+      </div>
       <p class="hint only-preview" data-i18n="privacy">Não escreva dados pessoais (nome, CPF, endereço) nem informações de saúde. A pergunta serve só para buscar a resposta; os registros técnicos guardam o texto por 14 dias, com CPF, e-mail, telefone e cartão mascarados.</p>
       <p class="hint only-bedrock" data-i18n="privacyBedrock">Não escreva dados pessoais (nome, CPF, endereço) nem informações de saúde. A pergunta, com CPF, e-mail, telefone e cartão mascarados, vai para um modelo de IA na AWS, nos EUA, que não a guarda; os registros técnicos guardam o texto mascarado por 14 dias.</p>
       <p class="hint only-claude" data-i18n="privacyModel">Não escreva dados pessoais (nome, CPF, endereço) nem informações de saúde. A pergunta, com CPF, e-mail, telefone e cartão mascarados, vai para o modelo da Anthropic, nos EUA, que a guarda por até 30 dias; os registros técnicos guardam o texto mascarado por 14 dias.</p>
       <p class="hint only-open" data-i18n="privacyOpen">Para contar as 10 respostas escritas por dia de cada visitante, guardamos por até 2 dias um código calculado a partir do seu IP, que não permite recuperar o IP.</p>
-      <div class="examples">
-        <button type="button" class="example" data-i18n="ex1">Comprei pela internet e me arrependi. Posso devolver?</button>
-        <button type="button" class="example" data-i18n="ex2">O produto veio com defeito. Qual o prazo para reclamar?</button>
-        <button type="button" class="example" data-i18n="ex3">Meu nome foi negativado sem aviso. Isso é permitido?</button>
-      </div>
-      <button id="send" type="submit" data-i18n="send">Perguntar</button>
     </form>
-    <section id="result" hidden aria-live="polite">
-      <p id="text"></p>
-      <ol id="sources"></ol>
-      <p id="reason" class="notice-access" hidden></p>
-      <p id="notice" class="notice"></p>
-    </section>
     <!--contact-->
   </main>
 </body>

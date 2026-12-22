@@ -180,3 +180,38 @@ def test_nothing_personal_in_the_logs(panel, capsys):
     call("POST", "/api/start", {"email": "someone@example.com"})
     out = capsys.readouterr().out
     assert "@" not in out and code_of(mailer.sent[0]) not in out
+
+
+def test_the_panel_shows_the_chat_and_the_agent_by_day(panel, monkeypatch):
+    client, mailer = panel
+    client.create_table(
+        TableName="agent",
+        KeySchema=[{"AttributeName": "PK", "KeyType": "HASH"},
+                   {"AttributeName": "SK", "KeyType": "RANGE"}],
+        AttributeDefinitions=[{"AttributeName": "PK", "AttributeType": "S"},
+                              {"AttributeName": "SK", "AttributeType": "S"}],
+        BillingMode="PAY_PER_REQUEST",
+    )  # fmt: skip
+    day = admin._now().strftime("%Y-%m-%d")
+    client.put_item(TableName="agent", Item={"PK": {"S": f"STATS#{day}"}, "SK": {"S": "DAY"},
+                    "conversations": {"N": "3"}, "messages": {"N": "7"},
+                    "expires_at": {"N": "1"}})  # fmt: skip
+    client.put_item(TableName="agent", Item={"PK": {"S": f"SPEND#{day}"}, "SK": {"S": "DAY"},
+                    "micro_usd": {"N": "6500"}})  # fmt: skip
+    client.put_item(TableName=TABLE, Item={"pk": {"S": f"stats#{day}"},
+                    "questions": {"N": "5"}, "kind_generated": {"N": "4"}})  # fmt: skip
+    monkeypatch.setattr(admin, "QUOTA_TABLE", TABLE)
+    monkeypatch.setattr(admin, "AGENT_TABLE", "agent")
+    monkeypatch.setattr(admin, "dynamodb", lambda: client)
+    data = call("GET", "/api/data", cookie=sign_in(mailer))[1]
+    assert data["chat"] == [{"day": day, "questions": 5, "kind_generated": 4}]
+    assert data["agent"] == [{"day": day, "conversations": 3, "messages": 7, "spend_usd": 0.0065}]
+
+
+def test_a_missing_table_leaves_only_its_block_empty(panel, monkeypatch, capsys):
+    client, mailer = panel
+    monkeypatch.setattr(admin, "AGENT_TABLE", "no-such-table")
+    monkeypatch.setattr(admin, "dynamodb", lambda: client)
+    status, data, _ = call("GET", "/api/data", cookie=sign_in(mailer))
+    assert status == 200 and data["agent"] is None and data["chat"] == []
+    assert "agent_error" in capsys.readouterr().out

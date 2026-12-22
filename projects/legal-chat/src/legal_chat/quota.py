@@ -92,7 +92,8 @@ class VisitorQuota:
     """
 
     def __init__(self, table: str, limit: int, key: Callable[[], bytes], client: Any = None,
-                 now: Callable[[], datetime] = _today) -> None:  # fmt: skip
+                 now: Callable[[], datetime] = _today,
+                 on_new_visitor: Callable[[], None] | None = None) -> None:  # fmt: skip
         if limit < 0:
             raise ValueError("limit must be zero or more")
         self.table = table
@@ -100,6 +101,7 @@ class VisitorQuota:
         self._key = key
         self._client = client
         self._now = now
+        self._on_new_visitor = on_new_visitor  # the panel's count of visitors a day
 
     @property
     def client(self) -> Any:
@@ -126,9 +128,10 @@ class VisitorQuota:
             return "visitor-limit"
         try:
             key, expires = self._item(ip)
-            self.client.update_item(
+            reply = self.client.update_item(
                 TableName=self.table,
                 Key=key,
+                ReturnValues="UPDATED_NEW",
                 UpdateExpression="ADD questions :one "
                 "SET expires_at = if_not_exists(expires_at, :exp)",
                 ConditionExpression="attribute_not_exists(questions) OR questions < :limit",
@@ -143,6 +146,9 @@ class VisitorQuota:
             return (
                 "visitor-limit" if code == "ConditionalCheckFailedException" else "cap-unavailable"
             )
+        asked = reply.get("Attributes", {}).get("questions", {}).get("N")
+        if self._on_new_visitor and asked == "1":
+            self._on_new_visitor()
         return None
 
     def give_back(self, ip: str) -> None:

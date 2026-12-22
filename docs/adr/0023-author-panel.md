@@ -53,3 +53,21 @@ Option 3.
   and codes go only to the author.
 - Cost: a few requests a day, US$ 0.00; GetMetricData is billed per metric read, a few
   cents a month at most when the page is opened often.
+
+## Update 2026-12-22: numbers, not people
+
+With both pages open (ADR-0022's last update, ADR-0025) nobody signs in, so the panel
+cannot say who visited. It shows counters per UTC day instead, for the last 14 days:
+
+- **Site:** CloudFront's requests, as before.
+- **Chat:** visitors (a visitor's first question of the day), questions, written answers,
+  sources only, refusals, answers past a limit; in its counter table, `stats#<day>`, kept
+  90 days (`stats.py`), next to the daily cap's model calls.
+- **Agent:** visitors, conversations, messages, recordings watched, the backend's
+  decisions, the cases and personas chosen, the referring site, the model's spend; in its
+  own table (`STATS#<day>`, `SPEND#<day>`, `ops_agent/web/limits.py`).
+
+No question, IP, hash or person is in them. The panel's role reads both by key only
+(`AdminReadCounters` in the boundary). The list of the chat's sign-ups stays, folded, until
+its records expire.
+
