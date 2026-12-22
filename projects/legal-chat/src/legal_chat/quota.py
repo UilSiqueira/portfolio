@@ -73,3 +73,88 @@ class DailyCap:
                 return "daily-cap"
             return "cap-unavailable"
         return None
+
+
+VISITOR_QUESTIONS = 10  # questions a visitor gets from the model per UTC day (ADR-0022 update)
+
+
+class VisitorQuota:
+    """Questions per visitor per UTC day, with the chat open to everyone (ADR-0022, updated
+    2026-12-22: the email sign-in replaced by this).
+
+    The visitor is an HMAC of the day and the IP, under the key of `/portfolio/access/
+    hash-key`: the IP itself is never stored, and the day is part of the HMAC, so the same
+    IP gets a new id each day. One item per visitor and day in the counter table, with a TTL
+    of two days. A question takes one before the global daily cap (`DailyCap`); one the
+    cap refuses is given back.
+
+    Fails closed, like the cap: no DynamoDB, no model call ("sources only").
+    """
+
+    def __init__(self, table: str, limit: int, key: Callable[[], bytes], client: Any = None,
+                 now: Callable[[], datetime] = _today) -> None:  # fmt: skip
+        if limit < 0:
+            raise ValueError("limit must be zero or more")
+        self.table = table
+        self.limit = limit
+        self._key = key
+        self._client = client
+        self._now = now
+
+    @property
+    def client(self) -> Any:
+        if self._client is None:
+            import boto3
+
+            self._client = boto3.client("dynamodb")
+        return self._client
+
+    def visitor(self, ip: str, day: str) -> str:
+        import hmac
+
+        return hmac.new(self._key(), f"{day}|{ip}".encode(), "sha256").hexdigest()[:32]
+
+    def _item(self, ip: str) -> tuple[dict, int]:
+        now = self._now()
+        day = now.strftime("%Y-%m-%d")
+        key = {"pk": {"S": f"visitor#{day}#{self.visitor(ip, day)}"}}
+        return key, int((now + KEEP).timestamp())
+
+    def take(self, ip: str) -> str | None:
+        """One of the visitor's questions for today. None if allowed, else why not."""
+        if self.limit == 0:
+            return "visitor-limit"
+        try:
+            key, expires = self._item(ip)
+            self.client.update_item(
+                TableName=self.table,
+                Key=key,
+                UpdateExpression="ADD questions :one "
+                "SET expires_at = if_not_exists(expires_at, :exp)",
+                ConditionExpression="attribute_not_exists(questions) OR questions < :limit",
+                ExpressionAttributeValues={
+                    ":one": {"N": "1"},
+                    ":limit": {"N": str(self.limit)},
+                    ":exp": {"N": str(expires)},
+                },
+            )
+        except Exception as error:
+            code = getattr(error, "response", {}).get("Error", {}).get("Code")
+            return (
+                "visitor-limit" if code == "ConditionalCheckFailedException" else "cap-unavailable"
+            )
+        return None
+
+    def give_back(self, ip: str) -> None:
+        """Returns a question taken for a call the daily cap refused; best effort."""
+        try:
+            key, _ = self._item(ip)
+            self.client.update_item(
+                TableName=self.table,
+                Key=key,
+                UpdateExpression="ADD questions :minus",
+                ConditionExpression="questions > :zero",
+                ExpressionAttributeValues={":minus": {"N": "-1"}, ":zero": {"N": "0"}},
+            )
+        except Exception:  # noqa: BLE001, S110 - a lost give-back costs the visitor one question
+            pass

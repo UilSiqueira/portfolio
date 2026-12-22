@@ -48,7 +48,7 @@ from legal_chat.corpus.schema import LegalChunk
 from legal_chat.embeddings.cache import VECTORS_DIR, VectorCache
 from legal_chat.guardrails.grounding import GroundingCheck
 from legal_chat.guardrails.scope import MAX_CHARS, PARAMS, RuleGate, ScopeGate, anchor_texts
-from legal_chat.quota import DailyCap
+from legal_chat.quota import VISITOR_QUESTIONS, DailyCap, VisitorQuota
 from legal_chat.retrieval.bm25 import BM25Retriever
 from legal_chat.retrieval.semantic import EmbedQuery, Semantic
 from legal_chat.retrieval.text import analyzer
@@ -85,8 +85,12 @@ ACCESS_TABLE = os.environ.get("LEGAL_CHAT_ACCESS_TABLE", "").strip()
 GMAIL_PASSWORD_PARAMETER = os.environ.get(
     "LEGAL_CHAT_GMAIL_PASSWORD_PARAMETER", "/portfolio/access/gmail-app-password"
 )
-# The key of the hashes of IPs and of deleted addresses (access.py).
+# The key of the hashes of IPs and of deleted addresses (access.py), and of the visitors of
+# the open chat (quota.VisitorQuota).
 HASH_KEY_PARAMETER = os.environ.get("LEGAL_CHAT_HASH_KEY_PARAMETER", "/portfolio/access/hash-key")
+# With the sign-in off, questions a visitor (an HMAC of the day and the IP) gets from the
+# model per UTC day, before the daily cap (ADR-0022, updated 2026-12-22).
+VISITOR_LIMIT = int(os.environ.get("LEGAL_CHAT_VISITOR_QUESTIONS") or VISITOR_QUESTIONS)
 COOKIE = "__Host-session"
 GROUNDING_READ_TIMEOUT_S = 25  # with GROUNDING_START_BY_S (answer.py), within the 60 s
 STREAM_PATH = "/api/ask/stream"
@@ -382,12 +386,29 @@ def _session_cookie(token: str, max_age: int) -> str:
     return f"{COOKIE}={token}; Path=/; Max-Age={max_age}; Secure; HttpOnly; SameSite=Strict"
 
 
+@lru_cache(maxsize=1)
+def visitor_quota() -> VisitorQuota | None:
+    """The open chat's per-visitor quota, or None without the counter table (no model)."""
+    if ACCESS_TABLE or not QUOTA_TABLE:
+        return None
+    from legal_chat.mailer import ssm_parameter
+
+    key = ssm_parameter(HASH_KEY_PARAMETER)
+    return VisitorQuota(QUOTA_TABLE, VISITOR_LIMIT, lru_cache(maxsize=1)(lambda: key().encode()))
+
+
 def _allow(event: dict) -> Allow | None:
-    """With the access flow on: the question's own allowance (access.per_question) for a
-    signed-in visitor, or a refusal. Off: None, the daily cap alone."""
+    """The question's own allowance (access.per_question): with the sign-in on, one of the
+    signed-in address's questions, or a refusal; off, one of the visitor's questions of
+    the day. Then the daily cap. None: the daily cap alone."""
     store = access_store()
     if store is None:
-        return None
+        quota = visitor_quota()
+        if quota is None:
+            return None
+        ip = str(event.get("requestContext", {}).get("http", {}).get("sourceIp", "")) or "unknown"
+        cap = service().allow_model
+        return per_question(lambda: quota.take(ip), lambda: quota.give_back(ip), cap)
     try:
         key = store.session(_cookie(event))
     except Exception as error:  # fails closed: sources only

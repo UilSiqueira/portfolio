@@ -79,10 +79,10 @@ data "aws_iam_policy_document" "bedrock_kill_switch" {
   }
 }
 
-# Roles the switch applies to. A role must exist before it is listed here (the legal chat
-# role is created by infra/legal-chat; add the ops agent's when its stack exists).
+# Roles the switch applies to. A role must exist before it is listed here: the legal chat's
+# is created by infra/legal-chat, the ops agent's by infra/ops-agent (since 2026-12-22).
 locals {
-  kill_switch_roles = ["portfolio-legal-chat"]
+  kill_switch_roles = ["portfolio-legal-chat", "portfolio-ops-agent"]
 }
 
 resource "aws_iam_role" "budget_action" {

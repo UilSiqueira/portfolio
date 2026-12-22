@@ -24,6 +24,9 @@ const ACCESS_PT = {
     "no-session": "Entre com seu e-mail, acima, para receber a resposta escrita pelo modelo. Por enquanto, só as fontes.",
     "email-quota": "Suas 10 perguntas destas 24 horas acabaram. Quando o prazo terminar, peça um novo código. Por enquanto, só as fontes.",
     "access-unavailable": "O cadastro está fora do ar agora. Por enquanto, só as fontes.",
+    "visitor-limit": "Suas 10 respostas escritas de hoje acabaram; amanhã há mais 10. Por enquanto, só as fontes.",
+    "daily-cap": "As respostas escritas de hoje, para todos os visitantes, acabaram; amanhã voltam. Por enquanto, só as fontes.",
+    "cap-unavailable": "A resposta escrita está fora do ar agora. Por enquanto, só as fontes.",
   },
 };
 const ACCESS_EN = {
@@ -48,6 +51,9 @@ const ACCESS_EN = {
     "no-session": "Sign in with your email, above, to get the answer written by the model. For now, the sources only.",
     "email-quota": "Your 10 questions for these 24 hours are used up. When they end, ask for a new code. For now, the sources only.",
     "access-unavailable": "Sign-in is down right now. For now, the sources only.",
+    "visitor-limit": "Your 10 written answers for today are used up; tomorrow you get 10 more. For now, the sources only.",
+    "daily-cap": "Today's written answers, for all visitors, are used up; they come back tomorrow. For now, the sources only.",
+    "cap-unavailable": "The written answer is down right now. For now, the sources only.",
   },
 };
 const STRINGS = {
@@ -63,6 +69,7 @@ const STRINGS = {
     privacy: "Do not type personal data (name, CPF, address) or health information. The question is used only to search for the answer; technical logs keep the text for 14 days, with CPF, email, phone and card masked.",
     privacyBedrock: "Do not type personal data (name, CPF, address) or health information. The question, with CPF, email, phone and card masked, goes to an AI model on AWS, in the US, which does not keep it; technical logs keep the masked text for 14 days.",
     privacyModel: "Do not type personal data (name, CPF, address) or health information. The question, with CPF, email, phone and card masked, goes to Anthropic's model in the US, which keeps it for up to 30 days; technical logs keep the masked text for 14 days.",
+    privacyOpen: "To count each visitor's 10 written answers a day, we keep for up to 2 days a code computed from your IP, which cannot be turned back into the IP.",
     contact: "Questions or requests about your data (access, deletion):",
     send: "Ask", wait: "Searching…", writing: "Writing the answer…", error: "Something went wrong. Try again.", other: "Português",
     accessLead: "To get the answer written by the model, sign in with your email: 10 questions every 24 hours; after that, just ask for a new code.",
@@ -95,7 +102,9 @@ function render(data) {
   $("text").textContent = data.text;
   const reason = STRINGS[lang].reasons[data.reason];
   $("reason").textContent = reason || "";
-  $("reason").hidden = !(reason && accessOn());
+  // The sign-in reasons only with the sign-in on; the limits' reasons always.
+  const signIn = ["no-session", "email-quota", "access-unavailable"].includes(data.reason);
+  $("reason").hidden = !(reason && (accessOn() || !signIn));
   $("notice").textContent = data.notice;
   const list = $("sources");
   list.replaceChildren();

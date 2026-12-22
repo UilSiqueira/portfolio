@@ -7,8 +7,9 @@
 #
 # Cost when idle: US$ 0. Abuse is bounded by the reserved concurrency below (the URL then
 # takes at most 10 x that many requests per second, and answers 429 above it), by the
-# Cohere quota (20 requests per minute) and by the Budget alerts and kill switch; the
-# per-email quota comes with the access flow (access.tf, var.access_flow; ADR-0022). Worst case, worked out in
+# Cohere quota (20 requests per minute) and by the Budget alerts and kill switch; each
+# visitor gets 10 questions a day from the model (access.tf, var.visitor_questions;
+# ADR-0022, updated 2026-12-22). Worst case, worked out in
 # docs/security/threat-model-legal-chat.md: about US$ 5.5 a day.
 # Emergency stop, with no redeploy:
 #   aws lambda put-function-concurrency --function-name portfolio-legal-chat \
@@ -212,9 +213,11 @@ resource "aws_lambda_function" "chat" {
       LEGAL_CHAT_CAREFUL_MODEL   = local.careful_model
       ANTHROPIC_AWS_WORKSPACE_ID = local.claude ? data.aws_ssm_parameter.claude_workspace[0].value : ""
       # The access flow (access.tf): empty, off. The secrets stay in SSM; only their names here.
-      LEGAL_CHAT_ACCESS_TABLE             = var.access_flow ? aws_dynamodb_table.access[0].name : ""
+      LEGAL_CHAT_ACCESS_TABLE             = local.email_sign_in ? aws_dynamodb_table.access[0].name : ""
       LEGAL_CHAT_GMAIL_PASSWORD_PARAMETER = var.gmail_password_parameter
       LEGAL_CHAT_HASH_KEY_PARAMETER       = var.hash_key_parameter
+      # Open (no sign-in): questions per visitor and day, before the daily cap.
+      LEGAL_CHAT_VISITOR_QUESTIONS = tostring(var.visitor_questions)
       },
       # Our runtime client in place of the managed one, which cannot stream from Python
       # (ADR-0020). Unset: the managed client and legal_chat.app.handler, buffered.
@@ -230,6 +233,7 @@ resource "aws_lambda_function" "chat" {
   depends_on = [
     aws_iam_role_policy.logs, aws_iam_role_policy.embed, aws_iam_role_policy.quota,
     aws_iam_role_policy.claude, aws_iam_role_policy.bedrock_answers, aws_iam_role_policy.access,
+    aws_iam_role_policy.visitor_quota,
   ]
 }
 

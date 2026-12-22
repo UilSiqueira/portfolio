@@ -1,6 +1,6 @@
 # ADR-0022: the access flow keeps the email 7 days, in DynamoDB, and nowhere else
 
-- **Status:** accepted (2026-12-16)
+- **Status:** accepted (2026-12-16); the chat's sign-in replaced on 2026-12-22 (see the last update)
 - **Date:** 2026-12-16
 - **Deciders:** portfolio author
 - **Basis:**
@@ -138,3 +138,30 @@ window with 10 more. The author follows that history:
   window's start and questions until the window ends (at most 24 hours).
 - The notice and the email say "10 perguntas a cada 24 horas" and "até 7 dias depois do
   último uso".
+
+## Update 2026-12-22: the chat opens; 10 questions per visitor and day, without sign-in
+
+The author dropped the email sign-in from the chat, as on the agent's page (ADR-0025).
+The sign-in was the main reason a visitor left before the first answer: a code to wait
+for, and in the first test the email went to spam. The author also no longer needs to
+know who tried; the panel shows numbers, not people.
+
+- **The quota:** 10 questions a day from the model per visitor, before the global daily
+  cap (`quota.VisitorQuota`). The visitor is an HMAC of the day and the IP under the
+  existing key (`/portfolio/access/hash-key`); the IP is not stored, and the id changes
+  each day. One item per visitor and day in the counter table, TTL 2 days. A question the
+  daily cap refuses is given back. Fails closed.
+- **What option 4 said still holds:** an office behind one IP shares 10 questions, and a
+  new network gets 10 more. The author accepts both: the daily cap bounds the cost, and
+  past either limit the chat still answers with the sources.
+- **Personal data:** the chat no longer receives addresses, and no email goes out for it,
+  so Google stops receiving visitors' addresses. The records already kept expire with
+  their TTL (7 days after the last use); a request to delete one sooner goes to the
+  contact in the footer, since the page's "Apagar meus dados" left with the sign-in.
+- **The table stays** for the author's panel (ADR-0023), which still signs in by a code
+  sent to the author's address only (`infra/legal-chat`, `access_flow`); the chat's
+  sign-in is `email_sign_in`, now false.
+- The page says, next to the question box, that a code computed from the IP is kept for
+  up to 2 days to count the answers.
+- Data-protection review: `docs/governance/data-protection-legal-chat.md`, update of
+  2026-12-22.

@@ -6,7 +6,7 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from legal_chat.quota import DailyCap
+from legal_chat.quota import DailyCap, VisitorQuota
 
 TABLE = "portfolio-legal-chat-quota"
 
@@ -113,3 +113,47 @@ def test_fails_closed_when_dynamodb_is_unreachable(client):
     cap = DailyCap("no-such-table", 5, client, now=Clock())
     assert cap.take() == "cap-unavailable"
     assert cap.take() == "cap-unavailable"  # not remembered: the next call tries again
+
+
+KEY = b"k" * 32
+
+
+def visitors(client, clock, limit=3) -> VisitorQuota:
+    return VisitorQuota(TABLE, limit, lambda: KEY, client=client, now=clock)
+
+
+def test_each_visitor_gets_its_own_questions_a_day(client):
+    clock = Clock()
+    quota = visitors(client, clock)
+    assert [quota.take("203.0.113.7") for _ in range(4)] == [None, None, None, "visitor-limit"]
+    assert quota.take("198.51.100.1") is None  # another visitor
+    clock.at += timedelta(minutes=2)  # the next UTC day
+    assert quota.take("203.0.113.7") is None
+
+
+def test_the_ip_is_never_stored(client):
+    clock = Clock()
+    visitors(client, clock).take("203.0.113.7")
+    items = client.scan(TableName=TABLE)["Items"]
+    assert len(items) == 1 and "203.0.113.7" not in str(items)
+    assert items[0]["pk"]["S"].startswith("visitor#2026-12-11#")
+    assert int(items[0]["expires_at"]["N"]) > clock().timestamp()
+
+
+def test_a_question_given_back_can_be_asked_again(client):
+    quota = visitors(client, Clock(), limit=1)
+    assert quota.take("203.0.113.7") is None
+    quota.give_back("203.0.113.7")
+    assert quota.take("203.0.113.7") is None
+    assert quota.take("203.0.113.7") == "visitor-limit"
+
+
+def test_the_visitor_quota_fails_closed(client):
+    class Down:
+        def update_item(self, **kwargs):
+            raise ConnectionError("no network")
+
+    quota = VisitorQuota(TABLE, 10, lambda: KEY, client=Down(), now=Clock())
+    assert quota.take("203.0.113.7") == "cap-unavailable"
+    quota.give_back("203.0.113.7")  # never raises
+    assert visitors(client, Clock(), limit=0).take("203.0.113.7") == "visitor-limit"

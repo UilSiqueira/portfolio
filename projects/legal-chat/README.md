@@ -158,8 +158,13 @@ the next layer).
 
 ## Access and the author's panel
 
-With `LEGAL_CHAT_ACCESS_TABLE` set (on in production, ADR-0022), asking needs an email
-sign-in: a 6-digit code or a link, sent through Gmail SMTP and valid for 15 minutes
+The chat is open (since 2026-12-22, ADR-0022's last update): each visitor gets 10
+questions a day from the model, counted under an HMAC of the day and the IP, which is
+never stored (`quota.VisitorQuota`, TTL 2 days); then the global daily cap; past either,
+the sources only.
+
+The email sign-in is still in the code, off in production (`email_sign_in` in
+`infra/legal-chat`). With `LEGAL_CHAT_ACCESS_TABLE` set, asking needs an email sign-in: a 6-digit code or a link, sent through Gmail SMTP and valid for 15 minutes
 (`access.py`, `mailer.py`). Each mailbox gets 10 questions every 24 hours, under the
 global daily cap of model calls. The record is kept 7 days after the last use (DynamoDB
 TTL); deleting it leaves only a keyed hash of the mailbox until the window ends, so a
@@ -167,7 +172,8 @@ deletion does not hand out new questions.
 
 The author follows who used the chat and the site's daily requests on a panel of its own
 (`admin.py`, `web/admin/`, ADR-0023): another Lambda, whose sign-in code goes only to the
-address in SSM. `make who-tried` prints the same list in the terminal.
+address in SSM. `make who-tried` prints the same list in the terminal; with the chat
+open, the list empties as the past records expire.
 
 ## Commands
 

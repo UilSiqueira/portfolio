@@ -37,6 +37,13 @@
   legitimate-interest balancing test for the quota and the list; the sent copy is removed
   from Gmail by the sending code. Google's Brazil section and
   Cloudflare's Turnstile terms read verbatim (sections 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12).
+- **Updated 2026-12-22:** the chat opens: no email sign-in (ADR-0022, last update). A
+  visitor gets 10 questions a day from the model, counted under an HMAC of the day and the
+  IP (the IP is not stored; TTL 2 days). The chat no longer collects addresses and no
+  longer sends email, so Google stops receiving visitors' data for it; the records
+  already kept expire with their TTL, within 7 days. The access table stays for the
+  author's panel, whose sign-in code goes to the author only. Rows marked *access flow*
+  below describe the past flow until its records are gone (sections 2, 3, 6, 7, 10, 12).
 
 ## 1. Roles
 
@@ -95,6 +102,7 @@
 | Question text | visitor | the page, `POST /api/ask` | not stored raw. Lambda memory only during the request | the request | — | may contain anything typed: CPF, name, **health condition**, debts |
 | Masked question plus trace (gate decision, retrieved ids, timings) | visitor | `app.py`, one log line per answer | CloudWatch Logs, us-east-2 | **14 days** (Terraform `log_retention_days`) | the author's AWS account | still personal if a name or address was typed. `pii.py` masks only CPF, CNPJ, email, phone and card |
 | IP address | visitor | Function URL | not logged by our code. CloudTrail data events are not enabled | — | — | personal |
+| *Open chat (since 2026-12-22):* keyed hash of the day and the IP (`/portfolio/access/hash-key`), questions asked that day | visitor | `POST /api/ask` that reaches the model (`quota.VisitorQuota`) | DynamoDB counter table, us-east-2; never logged | **2 days** (TTL) | the chat Lambda's role (update only); the author's AWS account | personal (pseudonymized: the author holds the key) |
 | *Access flow (ADR-0022):* email address, sign-up time, consent time and notice version, first and last sign-in, number of sign-ins, the 24-hour window's start and questions, questions in all and per day, last question's time, sends of the day | signed-up visitor | sign-up form | DynamoDB, us-east-2; never logged (`pii.mask`) | **7 days after the last sign-in or question** (TTL moved by each use) | the chat Lambda's role, item by item; the panel's role and the author (the panel, ADR-0023; `make who-tried`; the DynamoDB console) | personal |
 | *Access flow:* keyed hash of the IP, sign-ups that day | visitor | sign-up request | DynamoDB, us-east-2 | 24 h (TTL) | the author's AWS account | personal (pseudonymized) |
 | *Access flow:* magic-link token and 6-digit code | signed-up visitor | the sign-in email | DynamoDB (a hash of each, not the value) | 15 minutes, single use | — | authentication data (incident criterion) |
@@ -116,7 +124,7 @@ The corpus (laws, súmulas) and the golden sets hold no personal data. The golde
 | Purpose | Data | Basis (art. 7) | Notes |
 |---|---|---|---|
 | Answer the question | question, trace during the request | V: steps requested by the data subject | The visitor asks for the answer |
-| Abuse and cost protection: quota, per-IP caps | email, IP hash, counters | IX: legitimate interest | Balancing test below; the ANPD may request a RIPD (art. 10 § 3) |
+| Abuse and cost protection: quota, per-IP caps | email, IP hash, counters; since 2026-12-22 only the keyed hash of the day and the IP, and its counter | IX: legitimate interest | Balancing test below; the ANPD may request a RIPD (art. 10 § 3). Open chat: the hash lives 2 days and is said next to the question box |
 | Know who tried the portfolio (a recruiter or a curious visitor) | email, sign-ins, questions in all and per day | IX: legitimate interest | Balancing test below; said on the form; 7 days after the last use |
 | Send the sign-in email | email address | V: steps requested by the data subject | The visitor asks for the link; the email goes through Google (section 5) |
 | Transfer of the address to Google (US) | email address | art. 33 VIII: specific, highlighted consent, with prior notice of the international transfer | A separate checkbox on the form, unticked; proposal for the lawyer (questions 9 and 15) |
@@ -205,6 +213,7 @@ change.
 | Masked traces | 14 days | CloudWatch retention, set in Terraform ✅ |
 | Email, consent record, quota, use history | 7 days after the last sign-in or question | DynamoDB TTL, moved by each use (access flow) |
 | IP hash and sign-up counter | 24 h | DynamoDB TTL (access flow) |
+| Keyed hash of the day and the IP, with the day's questions (open chat) | 2 days | DynamoDB TTL (counter table, `quota.VisitorQuota`) |
 | After "Apagar meus dados": keyed hash of the mailbox and questions used (no address) | until the current 24-hour window ends | DynamoDB TTL (access flow; ADR-0022, implementation) |
 | Session | 24 h | cookie `Max-Age` and DynamoDB TTL (access flow) |
 | History (phase 1b) | 30 days | DynamoDB TTL |
@@ -225,7 +234,7 @@ application must also ignore expired items when it reads.
 |---|---|---|
 | Confirmation and access | Access flow: the visitor writes to the contact channel; the author reads the one item for that address (questions used, sign-up and consent times). Phase 1b: the history sidebar. Logs hold no identifier tied to the email, so they cannot be searched by person | immediately (simplified) or 15 days, doubled for small-scale agents |
 | Correction | Nothing to correct beyond the email: sign up again | same |
-| Deletion, consent revocation | Access flow: "Apagar meus dados" in the signed-in page removes the address's item and the session, and leaves only a keyed hash of the mailbox with the window's questions, until the 24-hour window ends, so that deleting does not reset the quota (the notice says so); or by the contact channel. Phase 1b adds the history. Logs expire in 14 days | immediately |
+| Deletion, consent revocation | Since 2026-12-22 the open chat keeps no address; a record from the past flow is deleted on request through the contact channel (the page's button left with the sign-in), or expires within 7 days. The visitor hash cannot be found from a request without the IP and the day, and expires in 2 days. Past access flow: "Apagar meus dados" in the signed-in page removes the address's item and the session, and leaves only a keyed hash of the mailbox with the window's questions, until the 24-hour window ends, so that deleting does not reset the quota (the notice says so); or by the contact channel. Phase 1b adds the history. Logs expire in 14 days | immediately |
 | Portability | Phase 1b: export the history as JSON | 15 days |
 | Information on sharing | the privacy notice lists AWS, Cloudflare and Google (the sign-in email), and Anthropic if Claude Platform on AWS is used | — |
 | Channel | the contact email in the page footer (in place since 2026-12-06). This is the channel required of small-scale agents (Res. 2/2022 art. 11). It moves to the dedicated portfolio address (ADR-0014) | — |
@@ -295,6 +304,10 @@ application must also ignore expired items when it reads.
   - VII rights: access and deletion through "Apagar meus dados" and the contact email;
   - the separate, unticked checkbox for the transfer to Google outside Brazil
     (art. 33 VIII), and that the questions themselves go to AWS's models in the US.
+- **Open chat (since 2026-12-22):** the form and its notice left with the sign-in. Next
+  to the question box the page says that, to count each visitor's 10 written answers a
+  day, a code computed from the IP, which cannot be turned back into the IP, is kept for
+  up to 2 days (`web/index.html`, `privacyOpen`).
 - **Contact channel,** published on the page.
 - **AI disclosure** (also required by Cohere's Usage Policy for public-facing apps that
   interact with people: "disclose to the users that they are interacting with an AI
@@ -454,6 +467,8 @@ application must also ignore expired items when it reads.
       model's license (read only in a summary: "sold by AWS")
 - [ ] Ask Anthropic whether a ZDR agreement is available to this organization (only if
       the lawyer makes it a condition)
+- [ ] After 2026-12-29 (7 days after the chat opened): check that the access table holds
+      only the panel's own sign-in items, so that no visitor's address is left
 
 ## Sources
 

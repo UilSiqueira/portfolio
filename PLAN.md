@@ -1085,6 +1085,12 @@ Slice 3 as built (2026-12-22; open access with limits, ADR-0025; data protection
 - [ ] A wall-clock budget per turn in the loop: a Lambda timeout today leaves that turn's
       spend uncounted
 
+The legal chat opens the same way (2026-12-22; ADR-0022, last update): no email sign-in,
+10 questions a day per visitor (an HMAC of the day and the IP), then the daily cap; the
+access table stays for the author's panel.
+- [ ] `email_sign_in = false` applied by CI; a question past the 10th shows the sources only
+- [ ] After 2026-12-29: the access table holds only the panel's items
+
 ### Definition of done
 - [ ] Support and dispute scenarios live, always on, with persona and problem picker
 - [ ] Backend refuses out-of-rule actions whatever the model asks (tested without the model)

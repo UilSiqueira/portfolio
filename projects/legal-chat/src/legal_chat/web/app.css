@@ -23,6 +23,7 @@ main[data-mode="preview"] .only-model, main:not([data-mode="preview"]) .only-pre
 main:not([data-mode="claude"]) .only-claude, main:not([data-mode="bedrock"]) .only-bedrock { display: none; }
 /* The access flow (ADR-0022): only when the server turns it on (app.py, _page). */
 main:not([data-access="on"]) .only-access { display: none; }
+main[data-access="on"] .only-open, main[data-mode="preview"] .only-open { display: none; }
 #access { margin: 1rem 0 1.5rem; padding: .75rem 1rem; border: 1px solid var(--muted); border-radius: .4rem; }
 #access p { margin: .3rem 0; }
 #access input[type="email"], #code { font: inherit; padding: .45rem .6rem; border-radius: .4rem; border: 1px solid var(--muted); width: 100%; max-width: 22rem; display: block; margin-bottom: .5rem; }

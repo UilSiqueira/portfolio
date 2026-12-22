@@ -110,9 +110,26 @@ variable "streaming" {
 }
 
 variable "access_flow" {
-  description = "Sign-in by email, 10 questions per address (ADR-0022): creates the access table and lets the Lambda send the email. Needs the bootstrap that allows it, the hash key and the Gmail app password in SSM (access.tf). False: the chat is open to everyone within daily_model_calls."
+  description = "The access table and the author's panel (admin.tf), which signs in by a code sent to the author's address (ADR-0023). Needs the bootstrap that allows it, the hash key and the Gmail app password in SSM (access.tf)."
   type        = bool
   default     = true # switched on 2026-12-16, after the author's steps (access.tf)
+}
+
+variable "email_sign_in" {
+  description = "The chat's sign-in by email, 10 questions per address (ADR-0022); needs access_flow. False (since 2026-12-22): the chat is open, with visitor_questions per visitor and day, within daily_model_calls."
+  type        = bool
+  default     = false
+}
+
+variable "visitor_questions" {
+  description = "With email_sign_in false: questions per visitor (an HMAC of the day and the IP, never the IP) per UTC day that reach the model, before daily_model_calls. 0: sources only for everyone."
+  type        = number
+  default     = 10
+
+  validation {
+    condition     = var.visitor_questions >= 0 && floor(var.visitor_questions) == var.visitor_questions
+    error_message = "A whole number, zero or more."
+  }
 }
 
 variable "gmail_password_parameter" {

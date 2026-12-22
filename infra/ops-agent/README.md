@@ -42,8 +42,10 @@ infra/tf.sh ops-agent apply ops-agent.tfplan
 day for everyone), `reserved_concurrency` (3). Recordings only, with no model calls:
 `model = ""`. A commit changing a default is applied by CI.
 
-**After the first deploy:** add `portfolio-ops-agent` to `kill_switch_roles` in
-`infra/bootstrap/budget.tf` and apply the bootstrap again (the role must exist first).
+**Budget kill switch:** the role is in `kill_switch_roles` (`infra/bootstrap/budget.tf`),
+added after the first deploy, since the role must exist first. Past 100% of the monthly
+budget, AWS Budgets denies Bedrock to it; each message then gets the loop's fixed
+"a person will take over" answer (a provider error), and the recordings still play.
 
 Logs: `aws logs tail /aws/lambda/portfolio-ops-agent --follow --profile portfolio`. One
 JSON line per turn: persona, stop reason, tool names, backend decisions, tokens, cost and

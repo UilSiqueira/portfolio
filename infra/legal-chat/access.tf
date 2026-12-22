@@ -3,7 +3,11 @@
 # address 7 days, a pending sign-in 15 minutes, a session 24 hours, the caps a day or
 # two. A few reads and writes per visitor: ~US$ 0.
 #
-# Off by default (var.access_flow). Before switching it on:
+# Since 2026-12-22 the chat itself is open (var.email_sign_in false, ADR-0022 update): the
+# table stays for the author's panel's sign-in (admin.tf), and the chat's old records
+# expire with their TTL within 7 days. The chat's sign-in again needs email_sign_in = true.
+#
+# Before switching var.access_flow on (done 2026-12-16):
 # - infra/bootstrap applied with the AccessRecords, AccessSecrets and AccessSecretsKey
 #   statements of the boundary (a person applies it);
 # - the hash key (IPs of the sign-up caps, deleted addresses) created in SSM, by the
@@ -36,7 +40,7 @@ resource "aws_dynamodb_table" "access" {
 }
 
 data "aws_iam_policy_document" "access" {
-  count = var.access_flow ? 1 : 0
+  count = local.email_sign_in ? 1 : 0
 
   # Item by item, by key; no scans or queries (the author lists with `make who-tried`).
   statement {
@@ -67,8 +71,43 @@ data "aws_iam_policy_document" "access" {
 }
 
 resource "aws_iam_role_policy" "access" {
-  count  = var.access_flow ? 1 : 0
+  count  = local.email_sign_in ? 1 : 0
   name   = "access-flow"
   role   = aws_iam_role.chat.id
   policy = data.aws_iam_policy_document.access[0].json
+}
+
+# The open chat (var.email_sign_in false; ADR-0022, updated 2026-12-22): 10 questions per
+# visitor and day, counted in the quota table under an HMAC of the day and the IP
+# (quota.VisitorQuota). The counter's write is in quota.tf; here, the key of the HMAC.
+locals {
+  email_sign_in = var.access_flow && var.email_sign_in
+  visitor_quota = !local.email_sign_in && var.quota_table
+}
+
+data "aws_iam_policy_document" "visitor_quota" {
+  count = local.visitor_quota ? 1 : 0
+
+  statement {
+    actions   = ["ssm:GetParameter"]
+    resources = ["arn:aws:ssm:${var.region}:${var.account_id}:parameter${var.hash_key_parameter}"]
+  }
+
+  statement {
+    actions   = ["kms:Decrypt"]
+    resources = ["arn:aws:kms:${var.region}:${var.account_id}:key/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["ssm.${var.region}.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "visitor_quota" {
+  count  = local.visitor_quota ? 1 : 0
+  name   = "visitor-quota"
+  role   = aws_iam_role.chat.id
+  policy = data.aws_iam_policy_document.visitor_quota[0].json
 }
