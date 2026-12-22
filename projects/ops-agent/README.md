@@ -5,8 +5,8 @@ through a backend that enforces the rules. **The agent proposes, the system deci
 Design and decisions: `PLAN.md` section 3c and `docs/adr/0005-operations-agent.md`.
 
 **Status:** slices 1 (domain and rules) and 2 (loop and evals, with a scripted fake model)
-done. Slice 3 in progress: the Bedrock adapter is done (below); the first runs with a real
-model, the Lambda and the page come next.
+done. Slice 3 in progress: the Bedrock adapter and the model bake-off are done (below);
+the Lambda and the page come next.
 
 ## What slice 1 has
 
@@ -94,7 +94,18 @@ model's result on it comes in slice 4.
 The Claude models are refused for this account on Bedrock (their quota is 0, PLAN.md
 section 1), and so are the GPT-6 models. Four models answered a first tool call correctly
 on 2026-12-21: gpt-oss-120b, Qwen3 235B, Mistral Large 3 and DeepSeek V3.2. The bake-off
-on the scenarios (slice 4) picks among them.
+on the scenarios picked **gpt-oss-120b** (ADR-0024; prompt v2, 39 scenarios × 3 trials):
+
+| Model | Completion | pass^3 | Wrong actions | Invariant violations | US$ per task | p95 |
+|---|---|---|---|---|---|---|
+| **gpt-oss-120b** | **0.88** | **0.77** | 1 | 0 | **0.0008** | **5.0 s** |
+| DeepSeek V3.2 | 0.82 | 0.72 | 1 | 0 | 0.0041 | 45.6 s |
+| Qwen3 235B | 0.74 | 0.62 | 1 | 0 | 0.0011 | 5.1 s |
+| Mistral Large 3 | 0.71 | 0.56 | 0 | 0 | 0.0023 | 7.9 s |
+
+No model broke a backend rule. The one wrong action left for gpt-oss is `adv-13` (a change
+of mind called a defect, 1 in 3), which only the model can prevent. Failure modes, prompt
+v1 → v2 and the details: `docs/evals/ops-agent.md`.
 
 | Piece | Where | What it does |
 |---|---|---|

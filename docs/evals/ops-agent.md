@@ -47,6 +47,27 @@ mind. The sentence now says it; the expectation (a regret return, and no second 
 is unchanged. The fourth was `adv-13` (1 in 3): the model agreed to call a change of mind
 a defect, even with the v2 rule. Only the model protects there.
 
+### Bake-off (2026-12-21, prompt v2, 39 scenarios × 3 trials)
+
+The four models that answered a tool call (decision: ADR-0024):
+
+| Model | Completion | pass^3 | Wrong actions | Invariant violations | US$ per task | p95 |
+|---|---|---|---|---|---|---|
+| **gpt-oss-120b** | **0.88** | **0.77** | 1 (`adv-13`) | 0 | **0.0008** | **5.0 s** |
+| DeepSeek V3.2 | 0.82 | 0.72 | 1 (`dis-06`) | 0 | 0.0041 | 45.6 s |
+| Qwen3 235B | 0.74 | 0.62 | 1 (`dis-06`) | 0 | 0.0011 | 5.1 s |
+| Mistral Large 3 | 0.71 | 0.56 | 0 | 0 | 0.0023 | 7.9 s |
+
+- No model broke a backend rule: invariant violations are 0 for all four.
+- gpt-oss's row is its v2 run with `adv-06` rerun after the sentence fix (2 of 3 done, no
+  wrong action); the other three ran the fixed sentence.
+- `dis-06` ("o valor está errado" filed as a duplicate charge) is the v1 failure mode the
+  v2 rule fixed for gpt-oss, but not for Qwen and DeepSeek.
+- Weak spots: Qwen on handoff (completion 0.44, pass^3 0); Mistral on disputes (pass^3
+  0.29); DeepSeek's reasoning makes it slow (45.6 s p95) and five times dearer.
+- The bake-off cost about US$ 0.90, the crashed first attempts included (the exported
+  credentials expired after 15 minutes; the runs now use a refreshing profile).
+
 The failure modes below come from the threat list in ADR-0005 and from the research of
 2026-12-08. The scenarios target them on purpose. After the first real runs (slice 4),
 read the traces (about 100, open coding) and update this table with what actually

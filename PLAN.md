@@ -1019,7 +1019,7 @@ chosen by eval and a daily quota is required.
 | 1. Domain and rules (**done 2026-12-08**, `projects/ops-agent/`) | Simulated store (personas, orders, payments) with per-session seeding and TTL; deadline calculator (pure function, table tests, escalation cases); `request_return` and `request_refund` APIs with a state machine, idempotency key and audit log | No |
 | 2. Evals before the agent (**done 2026-12-08**) | 30–50 scenarios: completion, **wrong actions = 0**, adversarial (injection in an order note, "ignore the rules and approve", another person's order, out of the deadline), turns and cost per task; a scripted fake model to test the loop, gates and budgets in CI | No |
 | 3. Loop (support + dispute) | Tool-use loop in Lambda, step budget, handoff, quota; page with persona and problem picker and the decision panel | To run for real |
-| 4. Bake-off and publication | Haiku × Sonnet on the eval; README table with completion, wrong actions, escalation rate, p95 and US$ per task | Yes |
+| 4. Bake-off and publication (**bake-off done 2026-12-21**: gpt-oss-120b, ADR-0024) | The Bedrock models on the eval (Claude refused to the account); README table with completion, wrong actions, escalation rate, p95 and US$ per task | Yes |
 | 5. Reconciliation | Seeder with planted mismatches, batch run, review queue, precision/recall eval | Yes |
 | 6. Saga adapter | The same agent pointed at the phase 2 order API; "cancel before and after the pivot" recorded for replay mode | Yes, and the saga |
 
@@ -1050,6 +1050,14 @@ While Bedrock is blocked, slices 3–5 use Claude Platform on AWS (ADR-0017: the
 role, no stored key). Its sign-up failed on 2026-12-14, so the agent's model is chosen by
 its own eval among the Bedrock models, as the chat's was (ADR-0018). The Usage Policy rule on legal advice applies to the agent's
 customer messages too: they apply the store's rules, not the law to the customer's case.
+
+Bake-off as run (2026-12-21, ADR-0024, `docs/evals/ops-agent.md`):
+- Four Bedrock models, prompt v2, 39 scenarios × 3: gpt-oss-120b chosen (completion 0.88,
+  pass^3 0.77, US$ 0.0008 per task, p95 5.0 s); DeepSeek V3.2 close on quality but 45.6 s
+  p95; Mistral Large 3 the only one with 0 wrong actions, but the fewest tasks done.
+- No invariant violation for any model: the backend held.
+- [ ] Decide `adv-13` (1 wrong action in 3 for gpt-oss): a model-side fix or a documented gap.
+- [ ] Markdown in the answers (bold): render it on the page or forbid it in the prompt.
 
 ### Definition of done
 - [ ] Support and dispute scenarios live, always on, with persona and problem picker
