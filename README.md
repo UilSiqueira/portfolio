@@ -8,7 +8,7 @@ down. Infrastructure costs US$ 0–2 a month: serverless, nothing running 24/7.
 | Project | What it is | Results |
 |---|---|---|
 | [legal-chat](projects/legal-chat/) | A chat about Brazil's Consumer Defense Code (CDC): retrieval over the law, an answer that cites its articles, and each claim checked against the law before it shows | Recall@5 0.93 on 99 questions; 2.1% of 333 answers judged wrong (0.7% on ordinary questions); 7 of 7 attacks refused at the gate; 10 models compared |
-| [payments-kafka](projects/payments-kafka/) | An order saga from stock to payment, invoice and shipping label, on Kafka with 3 brokers in 3 zones | 600 orders in a burst with a zone taken down mid-run: every order settled, 0 double charges |
+| [payments-kafka](projects/payments-kafka/) | An order saga from stock to payment, invoice and shipping label, on Kafka with 3 brokers in 3 zones | A zone taken down mid-peak, consumers joining and leaving: every order settled and checked, 0 double charges |
 | [redis-cluster](projects/redis-cluster/) | A 6-node Redis Cluster (Valkey) in 3 zones, in front of a slow Postgres | Failover in about 8 s; 0 acknowledged writes lost with `WAIT 1`; 1,000 slots moved under load, 0 writes lost |
 | [ops-agent](projects/ops-agent/) | An agent for returns and charge disputes: the model proposes, the backend checks the rules and decides | Live: returns and disputes with gpt-oss-120b; reconciliation next |
 

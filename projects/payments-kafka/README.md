@@ -7,8 +7,10 @@ section 4.
 **Results**, on the page `/demos/kafka/` of the portfolio site (a recorded run, explained
 step by step; ADR-0015):
 
-- 600 orders in a burst with a whole zone's broker taken down mid-run: every order
-  settled, **0 double charges**, stock matching what was sold.
+- A whole zone's broker taken down mid-peak while consumers join and leave: every order
+  settled and checked, **0 double charges**, stock matching what was sold. The burst is
+  600 orders in 60 s, which is what one laptop drains with simulators that answer as
+  slowly as Stripe and SEFAZ do (250 ms); it shows correctness under failure, not volume.
 - Outbox and inbox on Postgres, an idempotency key at the payment provider, retry topics
   and a DLQ, circuit breakers: a provider down, repeated messages and a killed consumer
   are tests over the real cluster, none of them charging anyone twice.

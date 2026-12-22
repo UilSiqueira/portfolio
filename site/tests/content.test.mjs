@@ -66,7 +66,10 @@ test("the numbers on the cards match the recordings the replays play", () => {
   assert.equal(kafka.run.orders, 600);
   assert.equal(kafka.run.scoreboard.stripe.orders_charged_twice, 0);
   assert.ok(kafka.events.some((e) => e.kind === "zone_down"));
-  assert.ok(C.TEXT.en.projects.kafka.facts[0].startsWith("600 orders, a zone down, 0 double charges"));
+  // "every order checked": every order settled and every check of the scoreboard passed
+  assert.equal(kafka.run.scoreboard.orders.settled, kafka.run.orders);
+  assert.ok(kafka.run.scoreboard.passed && Object.values(kafka.run.scoreboard.checks).every(Boolean));
+  assert.equal(C.TEXT.en.projects.kafka.facts[0], "A zone taken down mid-peak: 0 double charges, every order checked");
 
   const redis = json("projects/redis-cluster/src/rcluster/web/redis/sample-run.json");
   const board = redis.run.scoreboard;

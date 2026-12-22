@@ -127,7 +127,7 @@ export const TEXT = {
         title: "Pagamentos com Kafka: Black Friday",
         summary: "Uma saga do pedido à entrega (estoque, pagamento, NF-e, etiqueta) sobre Kafka com 3 brokers em 3 zonas. No meio da rajada, uma zona cai, consumidores entram e um deles morre.",
         facts: [
-          "600 pedidos, uma zona fora, 0 cobranças duplas",
+          "Uma zona derrubada no meio do pico: 0 cobranças duplas, cada pedido conferido",
           "Outbox e inbox no Postgres, chave de idempotência na Stripe",
           "Testes de caos: provedor fora, mensagens repetidas, DLQ",
         ],
@@ -201,7 +201,7 @@ export const TEXT = {
         title: "Payments on Kafka: Black Friday",
         summary: "A saga from order to delivery (stock, payment, invoice, label) on Kafka with 3 brokers in 3 zones. Mid-burst, a zone goes down, consumers join and one of them dies.",
         facts: [
-          "600 orders, a zone down, 0 double charges",
+          "A zone taken down mid-peak: 0 double charges, every order checked",
           "Outbox and inbox on Postgres, idempotency key at Stripe",
           "Chaos tests: provider down, repeated messages, DLQ",
         ],

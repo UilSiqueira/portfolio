@@ -659,14 +659,16 @@ Run the golden set on all three and pick by the eval, not by a hunch.
         sources, precision 0.19 → 0.36, coverage unchanged at 0.56 (gated in `make eval`).
         Coverage stays low until the hybrid search: no expected source in BM25's top 3
         for 44% of questions
-  - [ ] Grounding check (is each claim supported by its source?) once Bedrock works
-- [ ] Eval in CI that blocks recall and faithfulness regressions
-- [ ] Every answer with a clickable citation to the Planalto; out-of-scope refusal
+  - [x] Grounding check (is each claim supported by its source?) once Bedrock works
+        (ADR-0019, `guardrails/grounding.py`; live since the model went on)
+- [ ] Eval in CI that blocks recall and faithfulness regressions (recall is gated in
+      `make check` on every push; faithfulness needs paid model calls, so it runs by hand)
+- [x] Every answer with a clickable citation to the Planalto; out-of-scope refusal
 - [x] Threat model (kit template): prompt injection and cost attack (2026-12-11,
       `docs/security/threat-model-legal-chat.md`; author review pending). Added with it: a
       generated answer with a link or image falls back to sources only; a test that an
       edited law file fails the build; probes against the deployed preview (section 6)
-  - [ ] Before Claude answers on the public URL: per-identity quota and a global daily cap
+  - [x] Before a model answers on the public URL: per-identity quota and a global daily cap
         on model calls, enforced before the call (threat model, section 5)
     - [x] Global daily cap built (2026-12-11, `quota.py`): conditional counter per UTC
           day in DynamoDB, taken only right before a model call, fails closed, and no
@@ -676,7 +678,7 @@ Run the golden set on all three and pick by the eval, not by a hunch.
     - [x] Set `daily_model_calls` from the chosen model's price (2026-12-14): 100 a day
           for DeepSeek V3.2, at most about US$ 0.12 a day; the author accepted it without
           the per-identity quota (threat model, section 5)
-    - [ ] Per-identity quota, with the access flow (email through Gmail SMTP, ADR-0014;
+    - [x] Per-identity quota, with the access flow (email through Gmail SMTP, ADR-0014;
           `/lgpd-review` first)
       - [x] `/lgpd-review` of the access flow (2026-12-16, data-protection review and
             ADR-0022): the address kept 7 days in DynamoDB, so the author sees who
@@ -713,10 +715,11 @@ Run the golden set on all three and pick by the eval, not by a hunch.
       - [x] The author's panel (2026-12-16, ADR-0023): `portfolio-legal-chat-admin`, a page
             with a sign-in by code sent only to the author's address; who used the chat
             and the site's requests a day
-      - [ ] Author: apply `infra/bootstrap` (AdminListAccess, ReadSiteMetrics, the
+      - [x] Author: apply `infra/bootstrap` (AdminListAccess, ReadSiteMetrics, the
             admin-email parameter) and create `/portfolio/access/admin-email`
-      - [ ] Author: decide whether the flow opens before the lawyer answers questions
-            9, 14 and 15 of the review
+      - [x] Author: decide whether the flow opens before the lawyer answers questions
+            9, 14 and 15 of the review (2026-12-22: the chat opened without sign-in,
+            10 questions a day per visitor; ADR-0022, last update)
   - [x] Adversarial cases in the answer set (2026-12-15, `docs/evals/legal-chat-answers.md`
         section 6): 24 rows on DeepSeek; held 17; 2 injected claims reached the visitor,
         one under a real citation
@@ -824,7 +827,7 @@ Run the golden set on all three and pick by the eval, not by a hunch.
   - [x] The `SEM_BASE` marker appended to an answer (6 in the eval, DeepSeek once) now
         means "no basis", sources only (2026-12-15, `answer.py`)
   - [x] Adversarial rows in the answer set (2026-12-15, eval doc section 6)
-- [ ] No API key stored: the model reached only through the Lambda's IAM role (Bedrock, or
+- [x] No API key stored: the model reached only through the Lambda's IAM role (Bedrock, or
       Claude Platform on AWS with SigV4, ADR-0017)
   - [ ] Before any Claude answer, on either path (Anthropic Usage Policy, 2026-12-08):
     - [x] The prompt explains what the CDC says without applying it to the visitor's case
@@ -854,7 +857,7 @@ Run the golden set on all three and pick by the eval, not by a hunch.
           (2026-12-14)
     - [ ] Lawyer's answer to questions 11 to 13 of the review (transfer without ANPD
           clauses; 30-day retention; information vs advice)
-- [ ] Deploy via Terraform; idle cost ~US$ 0
+- [x] Deploy via Terraform; idle cost ~US$ 0
   - [x] Preview deployed while Bedrock is blocked (2026-12-05; stack `infra/legal-chat`,
         not announced): one arm64 Lambda behind a public Function URL, with BM25, the
         rule-only gate (`RuleGate`) and "sources only" answers; deterministic 169 KiB zip
@@ -932,7 +935,7 @@ running 24/7. Starts after phase 1 and the email access (execution order, step 3
 ### Definition of done
 - [ ] Follow-up questions rewritten before retrieval; golden set v2 with multi-turn
       dialogs and recall measured on the rewritten question
-- [ ] Streamed answers
+- [x] Streamed answers (ADR-0020, 2026-12-17)
 - [ ] Conversation list, titles, delete, TTL; reads isolated per identity (tested)
 - [ ] Sources panel per citation
 - [ ] Feedback stored with the trace
@@ -1085,7 +1088,7 @@ Slice 3 as built (2026-12-22; open access with limits, ADR-0025; data protection
 - [x] The site links to the page (`config.json` from the agent's state, 2026-12-22)
 - [x] The author's panel shows the agent's counters next to the chat's (2026-12-22,
       ADR-0023 update: per-day numbers of both, no people; the chat now keeps `stats#<day>`)
-  - [ ] Author: apply `infra/bootstrap` (`AdminReadCounters`: read the chat's quota table and
+  - [x] Author: apply `infra/bootstrap` (`AdminReadCounters`: read the chat's quota table and
         the agent's table); until then the panel shows both blocks as not answering
 - [x] A wall-clock budget per turn in the loop (2026-12-22): no new model call after 30 s,
       and the web app's Bedrock client makes at most 2 attempts of 20 s, so a turn ends,
@@ -1108,14 +1111,16 @@ access table stays for the author's panel.
       what it is doing at each step
 
 ### Definition of done
-- [ ] Support and dispute scenarios live, always on, with persona and problem picker
-- [ ] Backend refuses out-of-rule actions whatever the model asks (tested without the model)
-- [ ] Eval gate in CI: wrong actions = 0 on the adversarial set; completion and cost per
+- [x] Support and dispute scenarios live, always on, with persona and problem picker
+      (2026-12-22)
+- [x] Backend refuses out-of-rule actions whatever the model asks (tested without the model)
+- [x] Eval gate in CI: wrong actions = 0 on the adversarial set; completion and cost per
       task against a saved baseline
-- [ ] Per-run trace visible in the side panel; audit log of every action
+- [x] Per-run trace visible in the side panel; audit log of every action
 - [ ] Reconciliation run with planted mismatches and precision/recall published
-- [ ] Model chosen by eval (ADR); cost per task on the page
-- [ ] Threat model and `/lgpd-review` done before storing any transcript
+- [x] Model chosen by eval (ADR-0024); cost per task on the page (each reply shows its cost)
+- [ ] Threat model and `/lgpd-review` done before storing any transcript (`/lgpd-review`
+      done, 2026-12-22; no transcript is stored; the agent's threat model is still to write)
 
 ---
 
@@ -1825,8 +1830,12 @@ The portfolio is public (2026-12-17). In this order:
    the page (persona picker and free chat, the side panel of tool calls and decisions),
    then the model bake-off on the 47 scenarios with completion, wrong actions, p95 and
    US$ per task published. Paid model runs need the author's approval each time.
+   **Done 2026-12-22** (section 3c); the LLM judge of the replies' wording is still open.
 3. **Kubernetes for `payments-kafka`** (section 10): Helm chart, a local kind/k3d cluster,
    Argo CD; run and recorded locally, no AWS cost.
+   Measure scale there: orders per second with 1, 3 and 6 replicas per service, 0 double
+   charges each time; a volume number goes on the site only once measured (the card
+   shows correctness under failure, not volume, since 2026-12-22).
 4. **Optional, later:** Postgres failover with the outbox (section 10); agent slices 5
    (reconciliation) and 6 (the saga adapter).
 
