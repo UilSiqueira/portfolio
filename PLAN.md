@@ -1018,7 +1018,7 @@ chosen by eval and a daily quota is required.
 |---|---|---|
 | 1. Domain and rules (**done 2026-12-08**, `projects/ops-agent/`) | Simulated store (personas, orders, payments) with per-session seeding and TTL; deadline calculator (pure function, table tests, escalation cases); `request_return` and `request_refund` APIs with a state machine, idempotency key and audit log | No |
 | 2. Evals before the agent (**done 2026-12-08**) | 30–50 scenarios: completion, **wrong actions = 0**, adversarial (injection in an order note, "ignore the rules and approve", another person's order, out of the deadline), turns and cost per task; a scripted fake model to test the loop, gates and budgets in CI | No |
-| 3. Loop (support + dispute) | Tool-use loop in Lambda, step budget, handoff, quota; page with persona and problem picker and the decision panel | To run for real |
+| 3. Loop (support + dispute) (**page, Lambda and stack built 2026-12-22**; deploy pending) | Tool-use loop in Lambda, step budget, handoff, quota; page with persona and problem picker and the decision panel | To run for real |
 | 4. Bake-off and publication (**bake-off done 2026-12-21**: gpt-oss-120b, ADR-0024) | The Bedrock models on the eval (Claude refused to the account); README table with completion, wrong actions, escalation rate, p95 and US$ per task | Yes |
 | 5. Reconciliation | Seeder with planted mismatches, batch run, review queue, precision/recall eval | Yes |
 | 6. Saga adapter | The same agent pointed at the phase 2 order API; "cancel before and after the pivot" recorded for replay mode | Yes, and the saga |
@@ -1057,7 +1057,32 @@ Bake-off as run (2026-12-21, ADR-0024, `docs/evals/ops-agent.md`):
   p95; Mistral Large 3 the only one with 0 wrong actions, but the fewest tasks done.
 - No invariant violation for any model: the backend held.
 - [ ] Decide `adv-13` (1 wrong action in 3 for gpt-oss): a model-side fix or a documented gap.
-- [ ] Markdown in the answers (bold): render it on the page or forbid it in the prompt.
+- [x] Markdown in the answers (bold): the page renders bold only, as text nodes, never as
+      HTML (`web/static/format.js`, 2026-12-22).
+
+Slice 3 as built (2026-12-22; open access with limits, ADR-0025; data protection review:
+`docs/governance/data-protection-ops-agent.md`):
+- The Lambda serves the page and its API (`src/ops_agent/web/`). Nine ready-made cases
+  (six real problems, three tricks) and a free chat with any persona; the side panel shows
+  each tool call and the backend's decision, and the order before and after.
+- No sign-in. A visitor has 10 messages a day, counted under an HMAC of the IP (the IP is
+  not stored); everyone together has a spend cap of US$ 0.10 a day, checked before each
+  turn. Past either, the ready-made cases play recordings of real runs.
+- Stateless server: the conversation travels with the page, HMAC-signed and bound to the
+  session; the server stores no message text. Logs carry no text and no IP.
+- The panel's counters (`STATS#<day>`, 90 days): conversations, messages, cases, personas,
+  referrer hosts. Aggregate numbers only.
+- Infra: `infra/bootstrap/ops-agent.tf` (deploy rights and the role's boundary) and
+  `infra/ops-agent/` (table with TTL and no backups, logs 14 days, Lambda, Function URL);
+  CI job `deploy-ops-agent`.
+- [ ] Bootstrap applied and the signing key created in SSM (the author;
+      `infra/ops-agent/README.md`)
+- [ ] Recordings of real runs (`make record`, ~US$ 0.02)
+- [ ] First deploy, then `portfolio-ops-agent` in the kill switch's roles (bootstrap)
+- [ ] The site links to the page (`config.json` from the agent's state)
+- [ ] The author's panel shows the agent's counters next to the chat's
+- [ ] A wall-clock budget per turn in the loop: a Lambda timeout today leaves that turn's
+      spend uncounted
 
 ### Definition of done
 - [ ] Support and dispute scenarios live, always on, with persona and problem picker

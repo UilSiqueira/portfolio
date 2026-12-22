@@ -198,6 +198,34 @@ jobs:
           AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
         run: infra/gha-apply.sh legal-chat
 
+  deploy-ops-agent:
+    name: deploy ops-agent (main only)
+    needs: [secrets, ops-agent, infra]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write  # OIDC token for portfolio-gha-deploy (trusted only from main)
+    concurrency:
+      group: deploy-ops-agent
+      cancel-in-progress: false  # never interrupt an apply
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, no third-party action)
+        run: python3 -m pip install --user --no-cache-dir uv==0.13.9
+      - name: Build the Lambda package
+        working-directory: projects/ops-agent
+        run: |
+          uv sync --locked
+          make package
+      - name: Terraform plan and apply (infra/ops-agent)
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: infra/gha-apply.sh ops-agent
+
   deploy-site:
     name: deploy site (main only)
     # Not the Kafka and Redis jobs: the site serves their recordings, not their code, and

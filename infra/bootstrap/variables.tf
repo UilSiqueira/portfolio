@@ -67,6 +67,17 @@ variable "legal_chat_answer_models" {
   }
 }
 
+variable "ops_agent_models" {
+  description = "Bedrock models the ops agent may call, in this Region, on demand (ADR-0024). The stack picks one; this is the ceiling."
+  type        = list(string)
+  default     = ["openai.gpt-oss-120b-1:0"]
+
+  validation {
+    condition     = alltrue([for m in var.ops_agent_models : can(regex("^[a-z0-9-]+\\.[a-z0-9.:-]+$", m)) && !startswith(m, "us.")])
+    error_message = "Bedrock model ids served in this Region (openai.gpt-oss-120b-1:0); no cross-Region profile."
+  }
+}
+
 variable "legal_chat_claude_workspace_id" {
   description = "Claude Platform on AWS workspace id (wrkspc_...) for the legal chat, from the Claude Console (ADR-0017). Empty: no parameter yet."
   type        = string

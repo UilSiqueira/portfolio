@@ -229,7 +229,7 @@ export const TEXT = {
   },
 };
 
-export const ADRS = 24; // checked against docs/adr by the tests
+export const ADRS = 25; // checked against docs/adr by the tests
 
 /** Text in `lang`, with {name} placeholders filled; dotted keys reach nested tables. */
 export function tr(lang, key, vars = {}) {

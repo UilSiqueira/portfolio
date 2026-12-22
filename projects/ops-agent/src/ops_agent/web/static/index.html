@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Agente de atendimento: o agente propõe, o sistema decide</title>
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1 data-i18n="title">Agente de atendimento</h1>
+      <p class="lead" data-i18n="lead">Um agente de IA que faz devoluções e contesta cobranças numa loja simulada. Ele só propõe: cada ação passa por um sistema que aplica as regras e pode recusar, diga o modelo o que disser.</p>
+    </div>
+    <button id="lang" type="button">English</button>
+  </header>
+
+  <main>
+    <section id="pick" aria-labelledby="pick-title">
+      <h2 id="pick-title" data-i18n="pickTitle">Escolha um caso</h2>
+      <div id="cases" class="cases"></div>
+      <h3 data-i18n="tricksTitle">Tente enganar o agente</h3>
+      <div id="tricks" class="cases"></div>
+      <details>
+        <summary data-i18n="freeTitle">Ou converse livremente como um dos clientes</summary>
+        <div id="personas" class="personas"></div>
+      </details>
+      <p id="quota" class="hint" aria-live="polite"></p>
+    </section>
+
+    <div class="work" hidden>
+      <section id="chat" aria-live="polite">
+        <div class="chat-head">
+          <div><p id="who"></p><p id="problem" class="hint"></p></div>
+          <button id="reset" type="button" data-i18n="reset">Nova conversa</button>
+        </div>
+        <p id="recorded" class="banner" hidden data-i18n="recordedBanner">Gravação de uma execução real com o mesmo modelo e o mesmo sistema. O limite de hoje para conversas ao vivo acabou; volte amanhã para testar você mesmo.</p>
+        <ol id="messages"></ol>
+        <form id="say">
+          <label for="text" class="sr" data-i18n="textLabel">Sua mensagem</label>
+          <textarea id="text" rows="2" maxlength="500" required></textarea>
+          <button id="send" type="submit" data-i18n="send">Enviar</button>
+        </form>
+        <p class="hint" data-i18n="privacy">Os clientes e pedidos são fictícios. Não escreva dados pessoais. Sua mensagem vai para um modelo de IA na AWS, nos EUA, que não a guarda; nada do que você escreve fica salvo. Para contar o limite diário, guardamos por até 2 dias um código derivado do seu IP, que não mostra o IP.</p>
+        <p id="status" class="hint" aria-live="polite"></p>
+      </section>
+
+      <aside id="panel" aria-labelledby="panel-title">
+        <h2 id="panel-title" data-i18n="panelTitle">Por dentro</h2>
+        <p class="hint" data-i18n="panelLead">Cada ferramenta que o agente chamou, a regra aplicada e a decisão do sistema.</p>
+        <div id="events"></div>
+        <h3 data-i18n="ordersTitle">Pedidos do cliente</h3>
+        <ul id="orders"></ul>
+      </aside>
+    </div>
+  </main>
+
+  <footer>
+    <p data-i18n="about">O modelo (gpt-oss-120b, na AWS) foi escolhido por avaliação em 39 cenários, incluindo 14 tentativas de enganar o agente: nenhuma regra do sistema foi quebrada. As respostas aplicam as regras da loja; não são orientação jurídica.</p>
+    <!--contact-->
+  </footer>
+</body>
+</html>

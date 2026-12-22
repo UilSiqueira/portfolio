@@ -110,11 +110,27 @@ v1 → v2 and the details: `docs/evals/ops-agent.md`.
 | Piece | Where | What it does |
 |---|---|---|
 | Bedrock adapter | `agent/bedrock.py` | One adapter for every provider, through the Converse API. It translates the loop's blocks to Converse and back, and nothing else. No `status` on tool results (Converse takes it only for Nova and Claude: the error is in the result's JSON). The models' reasoning stays in the history but is not sent back, as AWS advises for DeepSeek and Kimi; Claude would get it back. Throttling and 5xx are retried by botocore; anything left becomes the loop's provider error, so the customer gets the handoff message. |
-| Prices | `evals/pricing.py` | The four models' prices from AWS's price list for us-east-2. |
+| Prices | `pricing.py` | The four models' prices from AWS's price list for us-east-2; the page's spend cap uses them too. |
 | Runner | `evals/run.py` | `--model <name>` runs the scenarios with a real model; the 8 `harness` scenarios are skipped, since they script the provider's failures. `--only` runs a few, for a cheap first look. |
 
 Tested without AWS: botocore's Stubber checks each request against the Converse schema,
 including a whole return through the loop and a provider failure in the middle of a turn.
+
+## Slice 3 so far: the page
+
+The Lambda serves the page and its API (`src/ops_agent/web/`, ADR-0025); the stack is
+`infra/ops-agent/`. Not deployed yet.
+
+| Piece | Where | What it does |
+|---|---|---|
+| App | `web/app.py` | The routes: the page, the catalog, start a conversation (seeds the visitor's own fictional store), one message (one turn of the loop), the recordings. Errors answer 503 with no detail; the security headers allow only the page's own scripts and styles. |
+| Signing | `web/signing.py` | The session token and the conversation history travel with the page, HMAC-signed; the history is bound to its session. The server keeps no message text. |
+| Limits | `web/limits.py` | 10 messages a day per visitor, counted under an HMAC of the day and the IP (the IP is not stored); US$ 0.10 a day for everyone, checked before each turn and added after; daily counters for the author's panel. Every item has a TTL. Fails closed. |
+| Cases | `web/scenarios.py` | Nine ready-made cases tied to golden scenarios (six problems, three tricks), and free chat with any persona. |
+| Page | `web/static/` | Bilingual (pt-BR, en). The side panel shows each tool call with the backend's decision and the order before and after. Past a limit, the ready-made cases play recordings of real runs. Bold in the answers is rendered as text nodes, never as HTML. |
+| Scripts | `scripts/` | `serve.py` (the page locally, moto and a stand-in model), `record.py` (the recordings, with the real model), `package_lambda.py` (a deterministic zip). |
+
+Privacy: `docs/governance/data-protection-ops-agent.md`.
 
 ## Legal points waiting for a lawyer
 
@@ -134,9 +150,13 @@ The answers the agent gives are information, not legal advice.
 ## Commands
 
 ```sh
-make test    # 118 tests; DynamoDB is simulated with moto, no AWS access
+make test      # 132 tests; DynamoDB is simulated with moto, no AWS access
+make test-web  # the page's formatting (node)
 make lint
-make eval    # the 47 scenarios with the scripted fake model, gated against evals/baseline.json
-make check   # lint + test + eval
+make eval      # the 47 scenarios with the scripted fake model, gated against evals/baseline.json
+make check     # lint + test + test-web + eval
 make eval-bedrock MODEL=gpt-oss-120b ONLY=ret-01   # a real model (paid; aws login)
+make serve     # the page on http://localhost:8082, stand-in model (MODEL=gpt-oss-120b: paid)
+make record    # the page's recordings, real model (paid, about US$ 0.02; aws login)
+make package   # build/lambda.zip for infra/ops-agent
 ```
