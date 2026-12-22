@@ -1,0 +1,58 @@
+name: mirror images
+
+# Copies the pinned base images from ECR Public to GHCR, byte for byte, by digest.
+#
+# ECR Public caps anonymous pulls at 500 GB a month per source IP, not adjustable, and
+# GitHub's runners share IPs: jobs failed with "toomanyrequests: Data limit exceeded"
+# until rerun on another runner. GHCR, where the other pinned images already come from,
+# has not refused a pull. The copy keeps the digest, so `image@sha256:...` names the same
+# bytes as the official image; the job fails if it does not.
+#
+# Run it by hand (Actions > mirror images > Run workflow) after changing a digest below,
+# before the commit that points the repository at the new digest.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    name: copy to ghcr.io/<owner>/mirror
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write  # push the copies with this run's GITHUB_TOKEN
+    env:
+      # source (tag@digest)  target name (under ghcr.io/<owner>/mirror/)
+      IMAGES: |
+        public.ecr.aws/docker/library/postgres:17.6-alpine@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94 postgres
+        public.ecr.aws/docker/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 python
+        public.ecr.aws/hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475 terraform
+    steps:
+      - name: skopeo (copies registry to registry, every platform, digests kept)
+        run: command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y -qq skopeo; }
+      - name: Sign in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GITHUB_TOKEN" | skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Copy and check each digest
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          while read -r source name; do
+            [ -n "$source" ] || continue
+            ref="${source%@*}"; digest="${source##*@}"; tag="${ref##*:}"
+            target="ghcr.io/$owner/mirror/$name:$tag"
+            copied=""
+            for wait in 10 30 60 0; do  # the source is the anonymous, capped side
+              if skopeo copy --all --preserve-digests --retry-times 3 \
+                  "docker://$source" "docker://$target"; then copied=1; break; fi
+              [ "$wait" = 0 ] || { echo "copy failed; again in ${wait}s"; sleep "$wait"; }
+            done
+            [ -n "$copied" ] || { echo "::error::could not copy $source"; exit 1; }
+            got="sha256:$(skopeo inspect --raw "docker://$target" | sha256sum | cut -d' ' -f1)"
+            [ "$got" = "$digest" ] || { echo "::error::$target is $got, expected $digest"; exit 1; }
+            echo "$target@$digest"
+          done <<<"$IMAGES"
