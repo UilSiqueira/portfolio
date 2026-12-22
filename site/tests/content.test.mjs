@@ -23,6 +23,10 @@ test("links: demos in the page's language, the chat only once its address is kno
   assert.equal(C.linkHref(open, "en", {}), null);
   assert.equal(C.linkHref(open, "en", { chat_url: "https://x.example/" }), "https://x.example/?lang=en");
   assert.equal(C.linkHref(inside, "pt", { chat_url: "https://x.example" }), "https://x.example/demos/chat?lang=pt");
+  const agent = C.PROJECTS.find((p) => p.id === "agent").links[0];
+  assert.equal(C.linkHref(agent, "pt", { chat_url: "https://x.example/" }), null);
+  assert.equal(C.linkHref(agent, "en", { agent_url: "https://a.example" }), "https://a.example/?lang=en");
+  assert.equal(C.linkHref(agent, "en", { agent_url: "javascript:alert(1)" }), null);
   const kafka = C.PROJECTS.find((p) => p.id === "kafka");
   assert.equal(C.linkHref(kafka.links[0], "pt"), "/demos/kafka/?lang=pt");
   for (const project of C.PROJECTS) {

@@ -119,7 +119,7 @@ including a whole return through the loop and a provider failure in the middle o
 ## Slice 3 so far: the page
 
 The Lambda serves the page and its API (`src/ops_agent/web/`, ADR-0025); the stack is
-`infra/ops-agent/`. Not deployed yet.
+`infra/ops-agent/`. Live since 2026-12-22.
 
 | Piece | Where | What it does |
 |---|---|---|
@@ -150,7 +150,7 @@ The answers the agent gives are information, not legal advice.
 ## Commands
 
 ```sh
-make test      # 132 tests; DynamoDB is simulated with moto, no AWS access
+make test      # 133 tests; DynamoDB is simulated with moto, no AWS access
 make test-web  # the page's formatting (node)
 make lint
 make eval      # the 47 scenarios with the scripted fake model, gated against evals/baseline.json

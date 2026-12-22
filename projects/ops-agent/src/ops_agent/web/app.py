@@ -53,6 +53,14 @@ SECURITY_HEADERS = {
     "x-content-type-options": "nosniff",
     "referrer-policy": "no-referrer",
 }
+# The page's language, said to the model: the store's data is in Portuguese, so "the
+# language of the customer's last message" (the prompt) alone drew Portuguese answers to
+# English messages (the recordings, 2026-12-22).
+REPLY_LANGUAGE = {
+    "pt": "\n\nThe customer's page is in Portuguese: answer in Brazilian Portuguese.\n",
+    "en": "\n\nThe customer's page is in English: answer in English, even though the"
+    " store's data (product names, notes) is in Portuguese.\n",
+}
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -225,7 +233,8 @@ class App:
         assert self.model is not None
         ctx = SessionContext(session.session_id, session.persona, session.expires_at)
         toolbox = Toolbox(SupportService(self.gateway, ctx, self.clock))
-        turn = run_turn(self.model, toolbox, self.prompt, history, text.strip(),
+        system = self.prompt + REPLY_LANGUAGE[lang]
+        turn = run_turn(self.model, toolbox, system, history, text.strip(),
                         self.budgets, lang)  # fmt: skip
         usd = cost_usd(self.model.name, turn.usage.input_tokens, turn.usage.output_tokens)
         self.limits.add_spend(usd, now)

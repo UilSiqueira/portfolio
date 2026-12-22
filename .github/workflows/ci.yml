@@ -230,7 +230,7 @@ jobs:
     name: deploy site (main only)
     # Not the Kafka and Redis jobs: the site serves their recordings, not their code, and
     # their Kafka and Grafana images exist only on Docker Hub, which can refuse pulls.
-    needs: [secrets, site, infra, deploy-legal-chat]
+    needs: [secrets, site, infra, deploy-legal-chat, deploy-ops-agent]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 30  # creating or changing a CloudFront distribution takes minutes

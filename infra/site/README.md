@@ -11,8 +11,8 @@ chat's deploy pass: `infra/gha-apply.sh site` (plan, and apply when there are ch
 `infra/bootstrap/site.tf`. The files are Terraform objects, so a changed page is a
 changed object; browsers and CloudFront keep each file 5 minutes.
 
-`config.json` (the chat's address and the public contact) is written from the chat
-stack's state and the SSM contact parameter; both values are sensitive, so the plan in
+`config.json` (the chat's and the agent's addresses and the public contact) is written from
+their stacks' state and the SSM contact parameter; all are sensitive, so the plan in
 the CI logs does not show them.
 
 By hand, for a fix:

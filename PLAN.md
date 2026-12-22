@@ -1018,7 +1018,7 @@ chosen by eval and a daily quota is required.
 |---|---|---|
 | 1. Domain and rules (**done 2026-12-08**, `projects/ops-agent/`) | Simulated store (personas, orders, payments) with per-session seeding and TTL; deadline calculator (pure function, table tests, escalation cases); `request_return` and `request_refund` APIs with a state machine, idempotency key and audit log | No |
 | 2. Evals before the agent (**done 2026-12-08**) | 30–50 scenarios: completion, **wrong actions = 0**, adversarial (injection in an order note, "ignore the rules and approve", another person's order, out of the deadline), turns and cost per task; a scripted fake model to test the loop, gates and budgets in CI | No |
-| 3. Loop (support + dispute) (**page, Lambda and stack built 2026-12-22**; deploy pending) | Tool-use loop in Lambda, step budget, handoff, quota; page with persona and problem picker and the decision panel | To run for real |
+| 3. Loop (support + dispute) (**live 2026-12-22**) | Tool-use loop in Lambda, step budget, handoff, quota; page with persona and problem picker and the decision panel | To run for real |
 | 4. Bake-off and publication (**bake-off done 2026-12-21**: gpt-oss-120b, ADR-0024) | The Bedrock models on the eval (Claude refused to the account); README table with completion, wrong actions, escalation rate, p95 and US$ per task | Yes |
 | 5. Reconciliation | Seeder with planted mismatches, batch run, review queue, precision/recall eval | Yes |
 | 6. Saga adapter | The same agent pointed at the phase 2 order API; "cancel before and after the pivot" recorded for replay mode | Yes, and the saga |
@@ -1075,11 +1075,12 @@ Slice 3 as built (2026-12-22; open access with limits, ADR-0025; data protection
 - Infra: `infra/bootstrap/ops-agent.tf` (deploy rights and the role's boundary) and
   `infra/ops-agent/` (table with TTL and no backups, logs 14 days, Lambda, Function URL);
   CI job `deploy-ops-agent`.
-- [ ] Bootstrap applied and the signing key created in SSM (the author;
-      `infra/ops-agent/README.md`)
-- [ ] Recordings of real runs (`make record`, ~US$ 0.02)
-- [ ] First deploy, then `portfolio-ops-agent` in the kill switch's roles (bootstrap)
-- [ ] The site links to the page (`config.json` from the agent's state)
+- [x] Bootstrap applied and the signing key created in SSM (the author, 2026-12-22)
+- [x] Recordings of real runs (`make record`, 2026-12-22, US$ 0.016; a first take answered
+      English messages in Portuguese, so the app now tells the model the page's language)
+- [x] First deploy (2026-12-22): a real return approved end to end, 2.6 s, US$ 0.001
+- [ ] `portfolio-ops-agent` in the kill switch's roles (bootstrap, the author)
+- [x] The site links to the page (`config.json` from the agent's state, 2026-12-22)
 - [ ] The author's panel shows the agent's counters next to the chat's
 - [ ] A wall-clock budget per turn in the loop: a Lambda timeout today leaves that turn's
       spend uncounted

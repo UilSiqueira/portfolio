@@ -6,10 +6,10 @@
 #   /ai, /systems     the same page, focused on one track
 #   /demos/kafka/     the Kafka replay (projects/payments-kafka/src/payments/web/kafka/)
 #   /demos/redis/     the Redis replay (projects/redis-cluster/src/rcluster/web/redis/)
-#   /config.json      the chat's address and the public contact, written here
+#   /config.json      the chat's and the agent's addresses and the contact, written here
 #
-# The chat itself stays on its Lambda function URL (infra/legal-chat); the landing links
-# to it.
+# The chat and the agent stay on their Lambda function URLs (infra/legal-chat,
+# infra/ops-agent); the landing links to them.
 #
 # Abuse: past the free tier, requests and data are billed. The Budget alerts and cost
 # anomaly detection (infra/bootstrap/budget.tf) catch a spike; a CloudWatch alarm on the
@@ -140,8 +140,8 @@ resource "aws_s3_object" "file" {
   cache_control = "public, max-age=${var.cache_seconds}"
 }
 
-# The chat's address and the public contact, for the landing page's links. Both are
-# sensitive values here, so neither shows in the plan in the CI logs (which become public
+# The chat's and the agent's addresses and the public contact, for the landing page's links. All are
+# sensitive values here, so none shows in the plan in the CI logs (which become public
 # with the repository); on the page they are public by design.
 data "terraform_remote_state" "chat" {
   backend = "s3"
@@ -149,6 +149,16 @@ data "terraform_remote_state" "chat" {
   config = {
     bucket = "portfolio-tfstate-${var.account_id}-${var.region}"
     key    = "projects/legal-chat/terraform.tfstate"
+    region = var.region
+  }
+}
+
+data "terraform_remote_state" "agent" {
+  backend = "s3"
+
+  config = {
+    bucket = "portfolio-tfstate-${var.account_id}-${var.region}"
+    key    = "projects/ops-agent/terraform.tfstate"
     region = var.region
   }
 }
@@ -161,8 +171,9 @@ resource "aws_s3_object" "config" {
   bucket = aws_s3_bucket.site.id
   key    = "config.json"
   content = sensitive(jsonencode({
-    chat_url = data.terraform_remote_state.chat.outputs.url
-    contact  = data.aws_ssm_parameter.contact.value
+    chat_url  = data.terraform_remote_state.chat.outputs.url
+    agent_url = data.terraform_remote_state.agent.outputs.url
+    contact   = data.aws_ssm_parameter.contact.value
   }))
   content_type  = local.types.json
   cache_control = "public, max-age=${var.cache_seconds}"

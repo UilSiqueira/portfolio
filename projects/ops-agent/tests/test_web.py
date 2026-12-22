@@ -132,6 +132,21 @@ def test_the_history_carries_the_conversation_to_the_next_message(make_app):
     assert second["turns_left"] == MAX_TURNS - 2
 
 
+def test_the_model_is_told_the_page_language(make_app):
+    model = Replies([{"text": "Ok"}])
+    app = make_app(model)
+    systems = []
+    model.reply = lambda system, messages, tools: (systems.append(system), ModelReply(
+        [{"type": "text", "text": "Ok"}], "end_turn", Usage(10, 1)))[1]  # fmt: skip
+    s = start(app)
+    body = {"token": s["token"], "history": s["history"], "text": "Hi", "lang": "en"}
+    assert call(app, "POST", "/api/message", body)[0] == 200
+    _, _ = say(app, s)
+    assert systems[0].startswith("You are the store's support agent.")
+    assert "answer in English" in systems[0]
+    assert "answer in Brazilian Portuguese" in systems[1]
+
+
 def test_an_edited_history_or_token_is_refused(make_app):
     app = make_app()
     s = start(app)

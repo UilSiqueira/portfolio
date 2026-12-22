@@ -7,8 +7,8 @@ const blob = (path) => `${REPO}/blob/main/${path}`;
 
 export const TRACKS = ["ai", "systems"];
 
-/** Where each project's links go. "chat" links are filled at load time from config.json,
- * which the deploy writes (the chat runs on its own Lambda URL). */
+/** Where each project's links go. "chat" and "agent" links are filled at load time from
+ * config.json, which the deploy writes (each runs on its own Lambda URL). */
 export const PROJECTS = [
   {
     id: "chat", track: "ai", status: "live",
@@ -20,8 +20,9 @@ export const PROJECTS = [
     ],
   },
   {
-    id: "agent", track: "ai", status: "building",
+    id: "agent", track: "ai", status: "live",
     links: [
+      { key: "openAgent", agent: "", primary: true },
       { key: "code", href: tree("projects/ops-agent") },
       { key: "decisions", href: blob("docs/adr/0005-operations-agent.md") },
     ],
@@ -62,14 +63,16 @@ export function visible(projects, track) {
   return track === "all" ? projects : projects.filter((p) => p.track === track);
 }
 
-/** A link's address: a demo on this site (in the page's language), the chat on its own
- * URL (none until config.json says where), or an outside page as is. */
+/** A link's address: a demo on this site (in the page's language), the chat or the agent
+ * on its own URL (none until config.json says where), or an outside page as is. */
 export function linkHref(link, lang, config = {}) {
   if (link.demo) return `${link.demo}?lang=${lang}`;
-  if (link.chat !== undefined) {
-    if (!config.chat_url) return null;
-    const base = config.chat_url.endsWith("/") ? config.chat_url : `${config.chat_url}/`;
-    return `${base}${link.chat}?lang=${lang}`;
+  for (const app of ["chat", "agent"]) {
+    if (link[app] === undefined) continue;
+    const url = config[`${app}_url`];
+    if (typeof url !== "string" || !url.startsWith("https://")) return null;
+    const base = url.endsWith("/") ? url : `${url}/`;
+    return `${base}${link[app]}?lang=${lang}`;
   }
   return link.href;
 }
@@ -87,7 +90,7 @@ export const TEXT = {
     name: "Uild Siqueira",
     role: "Engenharia de software: sistemas distribuídos e IA aplicada",
     pitch: "Construo sistemas que continuam corretos quando algo quebra, e aplicações de IA em que o modelo propõe e o sistema decide. Cada projeto aqui roda de verdade, foi testado sob falha e tem as decisões escritas.",
-    howToSee: "Os demos de Kafka e Redis são gravações de execuções reais, contadas passo a passo. O chat roda ao vivo.",
+    howToSee: "Os demos de Kafka e Redis são gravações de execuções reais, contadas passo a passo. O chat e o agente rodam ao vivo.",
     show: "Mostrar", all: "Tudo",
     tracks: {
       ai: { name: "IA aplicada", lead: "Modelos de linguagem com regras que o sistema impõe, avaliação medida e custo sob controle." },
@@ -95,10 +98,10 @@ export const TEXT = {
     },
     status: { live: "Ao vivo", replay: "Replay explicado", building: "Em construção" },
     links: {
-      openChat: "Abrir o chat", insideAnswer: "Por dentro de uma resposta", openReplay: "Ver o replay",
+      openChat: "Abrir o chat", openAgent: "Testar o agente", insideAnswer: "Por dentro de uma resposta", openReplay: "Ver o replay",
       code: "Código", decisions: "Decisões",
     },
-    chatPending: "O endereço do chat aparece quando a página está publicada.",
+    chatPending: "O endereço aparece quando a página está publicada.",
     projects: {
       chat: {
         title: "Chat sobre o Código de Defesa do Consumidor",
@@ -112,10 +115,11 @@ export const TEXT = {
       },
       agent: {
         title: "Agente de operações",
-        summary: "Um agente que trata devoluções, contestações de cobrança e conciliação. O modelo propõe a ação; o backend confere as regras e decide.",
+        summary: "Um agente de atendimento que trata devoluções e contestações de cobrança numa loja fictícia. O modelo propõe a ação; o backend confere as regras e decide, e a página mostra cada decisão.",
         facts: [
-          "Regras, loop e avaliações prontos, com um modelo simulado",
-          "Próximo passo: o modelo real e a página",
+          "117 execuções com o modelo real e nenhuma regra do backend violada",
+          "4 modelos comparados no mesmo conjunto; o escolhido custa US$ 0,0008 por atendimento",
+          "Casos prontos e truques (injeção, pedido de outra pessoa); 10 mensagens por dia por visitante",
         ],
         note: "",
       },
@@ -160,7 +164,7 @@ export const TEXT = {
     name: "Uild Siqueira",
     role: "Software engineering: distributed systems and applied AI",
     pitch: "I build systems that stay correct when something breaks, and AI applications where the model proposes and the system decides. Every project here really runs, was tested under failure and has its decisions written down.",
-    howToSee: "The Kafka and Redis demos are recordings of real runs, told step by step. The chat runs live.",
+    howToSee: "The Kafka and Redis demos are recordings of real runs, told step by step. The chat and the agent run live.",
     show: "Show", all: "All",
     tracks: {
       ai: { name: "Applied AI", lead: "Language models with rules the system enforces, measured evaluation and cost under control." },
@@ -168,10 +172,10 @@ export const TEXT = {
     },
     status: { live: "Live", replay: "Explained replay", building: "In progress" },
     links: {
-      openChat: "Open the chat", insideAnswer: "Inside an answer", openReplay: "Watch the replay",
+      openChat: "Open the chat", openAgent: "Try the agent", insideAnswer: "Inside an answer", openReplay: "Watch the replay",
       code: "Code", decisions: "Decisions",
     },
-    chatPending: "The chat's address appears once the page is published.",
+    chatPending: "The address appears once the page is published.",
     projects: {
       chat: {
         title: "Chat about Brazil's Consumer Defense Code",
@@ -185,10 +189,11 @@ export const TEXT = {
       },
       agent: {
         title: "Operations agent",
-        summary: "An agent that handles returns, charge disputes and reconciliation. The model proposes the action; the backend checks the rules and decides.",
+        summary: "A support agent that handles returns and charge disputes in a fictional store. The model proposes the action; the backend checks the rules and decides, and the page shows every decision.",
         facts: [
-          "Rules, loop and evals done, with a simulated model",
-          "Next: the real model and the page",
+          "117 runs with the real model and no backend rule broken",
+          "4 models compared on the same set; the one chosen costs US$ 0.0008 per case",
+          "Ready-made cases and tricks (injection, someone else's order); 10 messages a day per visitor",
         ],
         note: "",
       },
